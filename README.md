@@ -88,6 +88,7 @@ flowchart TD
 ├── docs/                              # Analytical YAML case cards
 ├── sources_md/                        # Verbatim .full.md transcriptions (generated)
 ├── drafts/                            # Versioned motions, outlines & responses
+├── assets/                            # Public blueprint media (OG cards, slides, styles)
 ├── examples/                          # Fictional sample case (Acme Corp. v. Doe)
 ├── registry.csv                       # Master document index with Drive links
 └── TIMELINE.md                        # Chronological case log
@@ -105,7 +106,7 @@ flowchart TD
    git clone git@github.com:klimanovsky/<your-private-case-repo>.git
    cd <your-private-case-repo>
    ```
-4. *(Optional)* Remove the `examples/` folder once you are familiar with the format.
+4. *(Optional)* Remove the `examples/` and `assets/` folders (and the `!assets/**` rule in `.gitignore`) when setting up a real case repository.
 
 ### 2. Install Lightweight Local Dependencies
 No vector databases or heavy OCR stacks are required:

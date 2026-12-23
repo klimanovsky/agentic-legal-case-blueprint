@@ -11,7 +11,7 @@ This repository is the **canonical textual record** of a legal case. Original bi
 1. **Zero Hallucinations:** Never invent facts, dates, sums, case citations, procedural rules, or document contents. If information is missing from the repository, state clearly: `"Not found in repository records."`
 2. **Mandatory Page-Level Citations:** Every factual assertion, deadline, obligation, or quote must cite its source using the exact format `(<DOC_ID>, p. N)` or `(<DOC_ID>, pp. N-M)` (e.g., `(M42, p. 3)`).
 3. **Zero Auto-Correction of Originals:** When transcribing or quoting source documents, preserve typos, grammatical errors, misstated dates, and formatting quirks verbatim. Errors by a party or court may be legally significant.
-4. **No Case Binaries in Git:** Never stage, commit, or move case `.pdf`, `.png`, `.jpg`, `.heic`, or audio files into tracked folders. All raw case files stay in `inbox/` (gitignored).
+4. **No Case Binaries in Git:** Never stage, commit, or move case `.pdf`, `.png`, `.jpg`, `.heic`, or audio files into tracked folders (including `assets/`, which is reserved strictly for public blueprint media). All raw case files stay in `inbox/` (gitignored).
 5. **Human-in-the-Loop Boundary:** You assist with indexing, fact-checking, Red-Team critique, and drafting. Never claim to provide formal legal advice, and never execute external actions (sending emails, uploading files, modifying calendars) without explicit human confirmation.
 
 ---
@@ -28,6 +28,7 @@ This repository is the **canonical textual record** of a legal case. Original bi
 | `TIMELINE.md` | Chronological log of filings, orders, and key events | Append/maintain in strict date order (`YYYY-MM-DD`) |
 | `.agents/skills/` | Reusable procedural workflows (`SKILL.md` + scripts + templates) | Load progressively only when relevant to the task |
 | `.agents/roles/` | Isolated subagent role specifications | Adopt in clean context to prevent confirmation bias |
+| `assets/` | Public blueprint media (OG cards, slides, styles) | Template-only; delete and remove `!assets/**` for real cases |
 
 ---
 

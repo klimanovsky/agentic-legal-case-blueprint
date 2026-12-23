@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <!-- Deep Slate Gradient Background -->
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1280" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="55%" stop-color="#0D1425"/>
+      <stop offset="100%" stop-color="#0B1320"/>
+    </linearGradient>
+
+    <!-- Subtle Ambient Glows -->
+    <radialGradient id="glowLeft" cx="18%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="85%" cy="75%" r="52%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Engineering Grid Pattern -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94A3B8" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+
+    <!-- Accent Gradient for Headline Highlight -->
+    <linearGradient id="titleAccent" x1="0" y1="0" x2="480" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+
+    <!-- Card Background -->
+    <linearGradient id="panelBg" x1="736" y1="68" x2="1208" y2="572" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111C33" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0C1324" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Layers -->
+  <rect width="1280" height="640" fill="url(#bgGrad)"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <rect width="1280" height="640" fill="url(#glowLeft)"/>
+  <rect width="1280" height="640" fill="url(#glowRight)"/>
+
+  <!-- Subtle Outer Accent Line -->
+  <rect x="24" y="24" width="1232" height="592" rx="20" fill="none" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+
+  <!-- ================= LEFT COLUMN ================= -->
+
+  <!-- Top Badges -->
+  <g transform="translate(72, 74)">
+    <!-- Public Template Pill -->
+    <rect x="0" y="0" width="194" height="34" rx="17" fill="#064E3B" fill-opacity="0.55" stroke="#10B981" stroke-opacity="0.65" stroke-width="1"/>
+    <circle cx="19" cy="17" r="4.5" fill="#34D399"/>
+    <text x="33" y="22" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.1" fill="#A7F3D0">PUBLIC TEMPLATE</text>
+
+    <!-- Platform Agnostic Pill -->
+    <rect x="208" y="0" width="190" height="34" rx="17" fill="#1E293B" fill-opacity="0.85" stroke="#475569" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="303" y="22" text-anchor="middle" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0.9" fill="#CBD5E1">PLATFORM-AGNOSTIC</text>
+
+    <!-- MIT Pill -->
+    <rect x="412" y="0" width="66" height="34" rx="17" fill="#1E293B" fill-opacity="0.6" stroke="#475569" stroke-opacity="0.5" stroke-width="1"/>
+    <text x="445" y="22" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="13" font-weight="600" fill="#94A3B8">MIT</text>
+  </g>
+
+  <!-- Repo Path -->
+  <text x="72" y="156" font-family="Menlo, Monaco, monospace" font-size="18" fill="#94A3B8">
+    <tspan fill="#64748B">github.com/</tspan><tspan fill="#CBD5E1">klimanovsky</tspan><tspan fill="#64748B">/</tspan><tspan fill="#38BDF8">agentic-legal-case-blueprint</tspan>
+  </text>
+
+  <!-- Main Headline -->
+  <text x="72" y="238" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="700" letter-spacing="-1.2" fill="#F8FAFC">Agentic Legal</text>
+  <text x="72" y="308" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="700" letter-spacing="-1.2" fill="url(#titleAccent)">Case Blueprint</text>
+
+  <!-- Subtitle -->
+  <text x="72" y="366" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="20" font-weight="500" fill="#CBD5E1">Vendor-free architecture for court filings, evidence &amp; deadlines.</text>
+  <text x="72" y="396" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="20" font-weight="400" fill="#94A3B8">Google Drive + Private GitHub + Markdown + Open Agent Skills.</text>
+
+  <!-- Divider -->
+  <line x1="72" y1="444" x2="676" y2="444" stroke="#334155" stroke-opacity="0.7" stroke-width="1"/>
+
+  <!-- Feature Pills -->
+  <g transform="translate(72, 470)">
+    <rect x="0" y="0" width="124" height="36" rx="9" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="62" y="23" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="14" font-weight="700" fill="#7DD3FC">AGENTS.md</text>
+
+    <rect x="136" y="0" width="114" height="36" rx="9" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.5" stroke-width="1"/>
+    <text x="193" y="23" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="14" font-weight="700" fill="#C7D2FE">SKILL.md</text>
+
+    <rect x="262" y="0" width="150" height="36" rx="9" fill="#0F172A" stroke="#34D399" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="337" y="23" text-anchor="middle" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="600" fill="#6EE7B7">Zero-OCR Intake</text>
+
+    <rect x="424" y="0" width="180" height="36" rx="9" fill="#0F172A" stroke="#475569" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="514" y="23" text-anchor="middle" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="600" fill="#E2E8F0">Page-Exact Citations</text>
+  </g>
+
+  <!-- Bottom Compatibility Line -->
+  <text x="72" y="552" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#64748B">
+    <tspan fill="#94A3B8" font-weight="600">Works with:</tspan>  Antigravity  ·  Claude Code  ·  Codex  ·  Gemini CLI  ·  Cursor  ·  Local LLMs
+  </text>
+
+  <!-- ================= RIGHT COLUMN (3-LAYER STACK) ================= -->
+
+  <!-- Panel Container -->
+  <rect x="736" y="68" width="472" height="504" rx="22" fill="url(#panelBg)" stroke="#334155" stroke-opacity="0.8" stroke-width="1.2"/>
+
+  <!-- Panel Header -->
+  <text x="764" y="106" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.4" fill="#94A3B8">3-LAYER ARCHITECTURE</text>
+  <rect x="1050" y="86" width="132" height="26" rx="7" fill="#1E293B" stroke="#475569" stroke-opacity="0.6" stroke-width="1"/>
+  <text x="1116" y="103" text-anchor="middle" font-family="Menlo, Monaco, monospace" font-size="12" font-weight="700" fill="#34D399">1 PDF = 2 .md</text>
+
+  <!-- LAYER 1 CARD -->
+  <g transform="translate(764, 130)">
+    <rect x="0" y="0" width="416" height="102" rx="14" fill="#16223A" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1.2"/>
+    <rect x="0" y="14" width="4.5" height="74" rx="2.2" fill="#38BDF8"/>
+    <!-- Icon Box -->
+    <rect x="22" y="25" width="50" height="50" rx="12" fill="#0EA5E9" fill-opacity="0.16" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1"/>
+    <!-- Folder/Vault Icon -->
+    <path d="M36 42 H44 L47 46 H59 C60.1 46 61 46.9 61 48 V59 C61 60.1 60.1 61 59 61 H36 C34.9 61 34 60.1 34 59 V44 C34 42.9 34.9 42 36 42 Z" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linejoin="round"/>
+    <text x="88" y="34" font-family="Menlo, Monaco, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#38BDF8">LAYER 1 · BINARY VAULT</text>
+    <text x="88" y="61" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="21" font-weight="700" fill="#F8FAFC">Google Drive</text>
+    <text x="88" y="84" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="14" fill="#94A3B8">Immutable PDFs, stamped scans &amp; audio</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="811" y1="232" x2="811" y2="262" stroke="#475569" stroke-width="1.8"/>
+  <path d="M806 257 L811 264 L816 257" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="832" y="253" font-family="Menlo, Monaco, monospace" font-size="12" fill="#64748B">4-page batches · SHA-256 · verbatim</text>
+
+  <!-- LAYER 2 CARD -->
+  <g transform="translate(764, 268)">
+    <rect x="0" y="0" width="416" height="102" rx="14" fill="#18203E" stroke="#818CF8" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="0" y="14" width="4.5" height="74" rx="2.2" fill="#818CF8"/>
+    <!-- Icon Box -->
+    <rect x="22" y="25" width="50" height="50" rx="12" fill="#6366F1" fill-opacity="0.18" stroke="#818CF8" stroke-opacity="0.38" stroke-width="1"/>
+    <!-- Document/Markdown Icon -->
+    <path d="M39 39 H52 L58 45 V61 H39 V39 Z" fill="none" stroke="#A5B4FC" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="43" y1="50" x2="54" y2="50" stroke="#A5B4FC" stroke-width="1.8" stroke-linecap="round"/>
+    <line x1="43" y1="55" x2="51" y2="55" stroke="#A5B4FC" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="88" y="34" font-family="Menlo, Monaco, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#A5B4FC">LAYER 2 · CANONICAL TEXT CORE</text>
+    <text x="88" y="61" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="21" font-weight="700" fill="#F8FAFC">Private GitHub</text>
+    <text x="88" y="84" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="14" fill="#94A3B8">Markdown + page anchors + YAML + TIMELINE</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="811" y1="370" x2="811" y2="400" stroke="#475569" stroke-width="1.8"/>
+  <path d="M806 395 L811 402 L816 395" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="832" y="391" font-family="Menlo, Monaco, monospace" font-size="12" fill="#64748B">deterministic rg search · isolated roles</text>
+
+  <!-- LAYER 3 CARD -->
+  <g transform="translate(764, 406)">
+    <rect x="0" y="0" width="416" height="102" rx="14" fill="#10272E" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="0" y="14" width="4.5" height="74" rx="2.2" fill="#34D399"/>
+    <!-- Icon Box -->
+    <rect x="22" y="25" width="50" height="50" rx="12" fill="#10B981" fill-opacity="0.18" stroke="#34D399" stroke-opacity="0.4" stroke-width="1"/>
+    <!-- Nodes/Agent Icon -->
+    <circle cx="47" cy="42" r="4" fill="none" stroke="#34D399" stroke-width="2"/>
+    <circle cx="38" cy="57" r="3.5" fill="none" stroke="#34D399" stroke-width="2"/>
+    <circle cx="56" cy="57" r="3.5" fill="none" stroke="#34D399" stroke-width="2"/>
+    <line x1="45" y1="46" x2="40" y2="54" stroke="#34D399" stroke-width="1.8"/>
+    <line x1="49" y1="46" x2="54" y2="54" stroke="#34D399" stroke-width="1.8"/>
+    <text x="88" y="34" font-family="Menlo, Monaco, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#34D399">LAYER 3 · OPEN AGENT LAYER</text>
+    <text x="88" y="61" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="21" font-weight="700" fill="#F8FAFC">AGENTS.md + .agents/</text>
+    <text x="88" y="84" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="14" fill="#94A3B8">fact-checker · opposing-counsel · drafter</text>
+  </g>
+
+  <!-- Panel Footer -->
+  <text x="972" y="546" text-anchor="middle" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#64748B">Zero case binaries in Git  ·  Strict Human-in-the-Loop</text>
+</svg>

@@ -17,21 +17,20 @@ This repository is designed as a **public template**. When using it for real leg
 Right after clicking **"Use this template"** to create a real case repository:
 
 1. Confirm repository visibility is **Private** and **2FA** is enabled on both GitHub and Google accounts.
-2. Remove template-only media, demo, eval, and test folders:
+2. Remove template-only demo, eval, and test folders (`.gitignore` already blocks all binaries and `inbox/` with zero exceptions):
    ```bash
-   rm -rf assets examples evals tests
+   rm -rf examples evals tests
    ```
-3. Remove the `!assets/**` negation rule from `.gitignore` so no image or PDF can ever be tracked anywhere in your private case repository.
-4. Enable the local Git pre-commit guardrail (blocks `git add -f` leaks of binaries, `cases/*/inbox/`, secrets, private keys, and runs `verify_repo.py`):
+3. Enable the local Git pre-commit guardrail (blocks `git add -f` leaks of binaries, `cases/*/inbox/`, secrets, private keys, and runs `verify_repo.py`):
    ```bash
    git config core.hooksPath .githooks
    ```
-5. Create your first isolated case from the clean skeleton:
+4. Create your first isolated case from the clean skeleton:
    ```bash
    cp -r cases/_template cases/2026-main-claim
    mkdir -p cases/2026-main-claim/inbox
    ```
-6. *(Recommended)* Enable branch protection on `main` and keep `.github/workflows/ci.yml` enabled so automated integrity checks run on every change.
+5. *(Recommended)* Enable branch protection on `main` and keep `.github/workflows/ci.yml` enabled so automated integrity checks run on every change.
 
 ## Reporting Issues in This Blueprint
 

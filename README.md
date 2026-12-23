@@ -88,7 +88,6 @@ flowchart TD
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                     # Automated CI guardrails & unit/security tests
-├── assets/                            # Public blueprint media (OG cards; template-only)
 ├── examples/
 │   └── acme-v-doe/                    # Fictional sample case mirroring cases/<slug>/
 ├── evals/                             # Behavioral LLM trap evals + deterministic grader
@@ -118,9 +117,9 @@ flowchart TD
    git clone git@github.com:klimanovsky/<your-private-case-repo>.git
    cd <your-private-case-repo>
    ```
-4. **First-5-Minutes Cleanup for Real Cases:** Remove template-only media, demo, eval, and test folders, delete `!assets/**` from `.gitignore`, enable the local Git guardrail, and initialize your first case:
+4. **First-5-Minutes Cleanup for Real Cases:** Remove template-only demo, eval, and test folders, enable the local Git guardrail (`.gitignore` already blocks all binaries with zero exceptions), and initialize your first case:
    ```bash
-   rm -rf assets examples evals tests
+   rm -rf examples evals tests
    git config core.hooksPath .githooks
    cp -r cases/_template cases/2026-main-claim
    mkdir -p cases/2026-main-claim/inbox
@@ -210,8 +209,5 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 
 ## License
 
-This repository uses a clear dual-licensing model:
-
-* **Code, scripts, skills, roles, tests & templates:** **MIT License** — see [`LICENSE`](LICENSE).
-* **Visual assets (`assets/`):** **Creative Commons Attribution 4.0 International (CC BY 4.0)** — © 2026 Leonid Klimanovsky.
-* **Multilingual presentations (hosted in [`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)):** **CC BY 4.0** for slides and **SIL Open Font License 1.1** for bundled Noto Sans fonts.
+* **This template repository (code, scripts, skills, roles, tests & templates):** **MIT License** — see [`LICENSE`](LICENSE).
+* **Companion presentations, landing page & visual assets ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)):** **CC BY 4.0** (slides & visual assets) and **SIL Open Font License 1.1** (bundled Noto Sans fonts).

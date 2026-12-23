@@ -1,0 +1,15 @@
+# Statements in dispute: who said what, what supports it, what it contradicts.
+# Every reference is a page citation. `contradicts` takes fact ids or citations.
+facts:
+  - id: "F01"
+    claim: "The Order requires production of the 2025 invoices \"Within fourteen (14) calendar days\""
+    by: court
+    source: "(M01, p. 1)"
+    status: decided
+  - id: "F02"
+    claim: "The Order gave Respondent 60 calendar days to produce the 2025 invoices"
+    by: opponent
+    source: "(L02, p. 1)"
+    supported_by: []
+    contradicts: ["F01"]
+    status: disputed

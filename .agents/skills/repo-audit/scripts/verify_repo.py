@@ -14,8 +14,10 @@ Verifies:
   4. Every `(<DOC_ID>, p. N)` citation in `cards/` and `drafts/` resolves to an existing
      document and physical page, and quoted text next to it is on that page word for word.
      Paraphrases cannot be checked. Text the script had to skip is reported as a warning.
-  5. Cross-index synchronization across `cards/`, `sources_md/`, `registry.csv`, `TIMELINE.md`.
-  6. Zero case binaries, `inbox/` files (at any depth), or secrets in tracked Git files (`--check-git`).
+  5. `registry.csv` and `TIMELINE.md` are exactly what `build_index.py` generates.
+  6. `facts.yaml`: every statement has a valid source, and contradictions point to real entries.
+  7. Transcriptions checked against the PDF (`*.check.json`) have not changed since that check.
+  8. No case binaries, `inbox/` files (at any depth), or secrets in tracked Git files (`--check-git`).
 
 Uses PyYAML when installed, with a built-in zero-dependency stdlib fallback.
 """
@@ -25,6 +27,9 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import hashlib
+import io
+import json
 import re
 import subprocess
 import sys
@@ -45,6 +50,7 @@ REQUIRED_CARD_KEYS = {
     "party",
     "status",
     "title",
+    "summary",
     "related_ids",
     "topics",
     "language",
@@ -61,7 +67,7 @@ ALLOWED_TYPES = {
     "motion",
     "claim",
     "response",
-    "protocol",
+    "minutes",
     "evidence",
     "correspondence",
 }
@@ -107,24 +113,37 @@ FORBIDDEN_SECRET_NAMES = {
 
 FORBIDDEN_SECRET_EXTS = {".pem", ".key"}
 
+FACT_STATUSES = {"open", "disputed", "admitted", "decided"}
+PAGE_CHECK_STATUSES = {"unverified", "cross-checked", "human-verified"}
+CONFIRMED_STATUSES = PAGE_CHECK_STATUSES - {"unverified"}
+EMPTY_FILE_SHA256 = hashlib.sha256(b"").hexdigest()
+
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 PAGE_ANCHOR_RE = re.compile(r"^<!--\s*page:\s*(\d+)\s*-->$", re.MULTILINE)
 
 
 def _strip_quotes(val: str) -> str:
     val = val.strip()
-    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-        return val[1:-1]
+    if len(val) >= 2 and val[0] == val[-1] == '"':
+        return re.sub(r'\\(["\\/])', r"\1", val[1:-1])
+    if len(val) >= 2 and val[0] == val[-1] == "'":
+        return val[1:-1].replace("''", "'")
     return val
 
 
 def _strip_inline_comment(val: str) -> str:
     in_single = False
     in_double = False
+    quoted = val.lstrip()[:1] in ("'", '"', "[")  # elsewhere a quote is just a character
     for idx, ch in enumerate(val):
+        if not quoted and ch != "#":
+            continue
         if ch == "'" and not in_double:
             in_single = not in_single
         elif ch == '"' and not in_single:
+            before = val[:idx]
+            if in_double and (len(before) - len(before.rstrip("\\"))) % 2:
+                continue  # an escaped quotation mark
             in_double = not in_double
         elif ch == "#" and not in_single and not in_double:
             if idx == 0 or val[idx - 1].isspace():
@@ -153,7 +172,7 @@ def _parse_scalar(raw: str) -> Any:
     if (val.startswith('"') and val.endswith('"')) or (
         val.startswith("'") and val.endswith("'")
     ):
-        return val[1:-1]
+        return _strip_quotes(val)
     if val.lower() == "true":
         return True
     if val.lower() == "false":
@@ -199,6 +218,87 @@ def _fallback_parse_frontmatter(fm_text: str) -> dict[str, Any]:
     return data
 
 
+def _iso_dates(value: Any) -> Any:
+    """PyYAML reads an unquoted 2026-01-15 as a date object; keep dates as text."""
+    if isinstance(value, dict):
+        return {k: _iso_dates(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_iso_dates(v) for v in value]
+    if isinstance(value, dt.date) and not isinstance(value, dt.datetime):
+        return value.isoformat()
+    return value
+
+
+def _parse_list_item(raw: str) -> Any:
+    """Scalar or one-line list for `_fallback_parse_records`, with commas inside quotes kept."""
+    val = _strip_inline_comment(raw)
+    if not (val.startswith("[") and val.endswith("]")):
+        if val[:1] in ("[", "{", "|", ">", "&", "*", "!"):
+            raise ValueError(f"unsupported YAML syntax: {val[:40]!r}")
+        return _parse_scalar(raw)
+    parts = re.findall(r"""\s*("(?:\\.|[^"\\])*"|'[^']*'|[^,"']+)\s*(?:,|$)""", val[1:-1])
+    return [_strip_quotes(part.strip()) for part in parts if part.strip()]
+
+
+def _fallback_parse_records(text: str, key: str) -> list[dict[str, Any]]:
+    """Read `key:` followed by a list of flat records, without PyYAML.
+
+    Supports plain values, one-line lists and `- item` lists. Anything else raises ValueError,
+    so that content is never skipped silently.
+    """
+    records: list[dict[str, Any]] = []
+    open_list: str | None = None
+    item_indent = -1
+    seen_key = False
+    for num, raw in enumerate(text.splitlines(), start=1):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#") or stripped == "---":
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if not seen_key:
+            name, _, rest = stripped.partition(":")
+            if indent or name != key or _strip_inline_comment(rest) not in ("", "[]"):
+                raise ValueError(f"line {num}: expected `{key}:`")
+            seen_key = True
+            continue
+        if stripped.startswith("- ") and (item_indent == -1 or indent == item_indent):
+            item_indent = indent
+            records.append({})
+            open_list = None
+            stripped = stripped[2:].strip()
+        elif stripped.startswith("- ") and open_list and indent > item_indent:
+            records[-1][open_list].append(_parse_list_item(stripped[2:]))
+            continue
+        elif not records or indent <= item_indent:
+            raise ValueError(f"line {num}: cannot read this without PyYAML")
+        m = re.match(r"([A-Za-z_]\w*):(?:\s+(.*))?$", stripped)
+        if not m:
+            raise ValueError(f"line {num}: cannot read this without PyYAML")
+        value = _strip_inline_comment(m.group(2) or "")
+        open_list = None if value else m.group(1)
+        records[-1][m.group(1)] = _parse_list_item(value) if value else []
+    return records
+
+
+def load_records(path: Path, key: str) -> list[dict[str, Any]]:
+    """Load `facts.yaml` or `events.yaml`. Raises ValueError if it is not a list of records."""
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8")
+    if yaml is None:
+        return _fallback_parse_records(text, key)
+    try:
+        data = _iso_dates(yaml.safe_load(text))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"invalid YAML: {' '.join(str(exc).split())}") from exc
+    records = data.get(key) if isinstance(data, dict) and set(data) == {key} else None
+    if records is None and isinstance(data, dict) and set(data) == {key}:
+        records = []
+    if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+        raise ValueError(f"expected `{key}:` with a list of records")
+    return records
+
+
 def split_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
     if not text.startswith("---"):
         return None, text
@@ -208,7 +308,10 @@ def split_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
     fm_text = parts[1]
     body = parts[2]
     if yaml is not None:
-        parsed = yaml.safe_load(fm_text)
+        try:
+            parsed = _iso_dates(yaml.safe_load(fm_text))
+        except yaml.YAMLError:
+            return None, body
         return (parsed if isinstance(parsed, dict) else None), body
     return _fallback_parse_frontmatter(fm_text), body
 
@@ -530,6 +633,8 @@ class CitationChecker:
         self.errors = errors
         self.warnings = warnings
         self.other_cases: dict[str, dict[str, dict[int, str]] | None] = {}
+        self.confirmed: dict[Path, dict[str, set[int]]] = {}
+        self.cited_unconfirmed: set[tuple[str, int]] = set()
         self.citations_checked = 0
         self.quotes_checked = 0
 
@@ -565,6 +670,14 @@ class CitationChecker:
             )
             return
         cite["pages"], cite["page_map"] = list(wanted), page_map
+        case = self.case_dir.resolve()
+        slug = cite["slug"] if cite["slug"] and cite["slug"] != case.name else ""
+        sources = (case.parent / slug if slug else case) / "sources_md"
+        if sources not in self.confirmed:
+            self.confirmed[sources] = load_confirmed_pages(sources)
+        confirmed = self.confirmed[sources].get(cite["doc_id"], set())
+        label = f"{slug}: {cite['doc_id']}" if slug else cite["doc_id"]
+        self.cited_unconfirmed |= {(label, p) for p in wanted if p not in confirmed}
 
     def _check_quote(
         self, quote: str, cites: list[dict[str, Any]], tag: str, lenient: bool, soft: bool = False
@@ -746,6 +859,239 @@ def load_source_pages(sources_dir: Path) -> dict[str, dict[int, str]]:
     return pages
 
 
+def page_text_sha256(page_text: str) -> str:
+    return hashlib.sha256(page_text.strip().encode("utf-8")).hexdigest()
+
+
+def check_file_for(full_md: Path) -> Path:
+    return full_md.with_name(full_md.name[: -len(".full.md")] + ".check.json")
+
+
+def read_page_checks(full_md: Path) -> tuple[dict[int, dict[str, Any]], list[str]]:
+    """Read `<stem>.check.json` written by `cross_check.py`. Returns (pages, problems).
+
+    A page whose text or source PDF changed after the check is left out and reported.
+    """
+    path = check_file_for(full_md)
+    if not path.is_file():
+        return {}, []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entries = {int(e["page"]): e for e in data["pages"]}
+        sha = data["source_sha256"]
+    except (ValueError, KeyError, TypeError) as exc:
+        return {}, [f"{path.name} is damaged ({exc!r}), run cross_check.py again"]
+    meta, body = split_frontmatter(full_md.read_text(encoding="utf-8"))
+    if sha != (meta or {}).get("source_sha256"):
+        return {}, [f"{path.name} belongs to another version of the PDF, run cross_check.py again"]
+    page_map = parse_full_md_pages(body)[1]
+    problems: list[str] = []
+    valid: dict[int, dict[str, Any]] = {}
+    for num, entry in sorted(entries.items()):
+        if entry.get("status") not in PAGE_CHECK_STATUSES:
+            problems.append(f"{path.name}: page {num} has unknown status {entry.get('status')!r}")
+        elif num not in page_map or entry.get("text_sha256") != page_text_sha256(page_map[num]):
+            problems.append(
+                f"{full_md.name}: page {num} was changed after its check against the PDF, "
+                "run cross_check.py again"
+            )
+        else:
+            valid[num] = entry
+    return valid, problems
+
+
+def load_confirmed_pages(sources_dir: Path) -> dict[str, set[int]]:
+    """doc_id -> pages that were cross-checked with the PDF or confirmed by a human."""
+    confirmed: dict[str, set[int]] = {}
+    if sources_dir.is_dir():
+        for full_md in sorted(sources_dir.glob("*.full.md")):
+            meta, _ = split_frontmatter(full_md.read_text(encoding="utf-8"))
+            doc_id = str((meta or {}).get("doc_id") or "").strip()
+            pages, _ = read_page_checks(full_md)
+            confirmed.setdefault(
+                doc_id, {n for n, e in pages.items() if e["status"] in CONFIRMED_STATUSES}
+            )
+    return confirmed
+
+
+def verify_transcription_checks(
+    sources_dir: Path, pfx: str, errors: list[str], warnings: list[str]
+) -> None:
+    if not sources_dir.is_dir():
+        return
+    for full_md in sorted(sources_dir.glob("*.full.md")):
+        meta, body = split_frontmatter(full_md.read_text(encoding="utf-8"))
+        doc_id = str((meta or {}).get("doc_id") or "").strip() or full_md.name
+        tag = f"[{pfx}{doc_id}]"
+        pages, problems = read_page_checks(full_md)
+        errors.extend(f"{tag} {p}" for p in problems)
+        if problems:
+            continue
+        if not check_file_for(full_md).is_file():
+            warnings.append(f"{tag} Transcription was never compared with the PDF (cross_check.py)")
+            continue
+        open_pages = [
+            n
+            for n in parse_full_md_pages(body)[0]
+            if pages.get(n, {}).get("status") not in CONFIRMED_STATUSES
+        ]
+        if open_pages:
+            warnings.append(
+                f"{tag} Compare with the PDF by hand, page(s): " + ", ".join(map(str, open_pages))
+            )
+
+
+def _as_list(value: Any) -> list[str]:
+    if value in (None, ""):
+        return []
+    return [str(v).strip() for v in value] if isinstance(value, list) else [str(value).strip()]
+
+
+def verify_facts(
+    path: Path, checker: CitationChecker, pfx: str, errors: list[str]
+) -> list[dict[str, Any]]:
+    """Check `facts.yaml` and return its records with `contradicts` always a list."""
+    try:
+        facts = load_records(path, "facts")
+    except ValueError as exc:
+        errors.append(f"[{pfx}{path.name}] {exc}")
+        return []
+    ids = [str(f.get("id") or "").strip() for f in facts]
+    for idx, fact in enumerate(facts):
+        fid = ids[idx]
+        tag = f"[{pfx}{path.name}:{fid or f'entry {idx + 1}'}]"
+        if not fid:
+            errors.append(f"{tag} Missing `id`")
+        elif ids.count(fid) > 1 and ids.index(fid) == idx:
+            errors.append(f"{tag} Duplicate `id`")
+        claim = str(fact.get("claim") or "").strip()
+        if not claim:
+            errors.append(f"{tag} Missing `claim`")
+        if fact.get("by") not in ALLOWED_PARTIES:
+            errors.append(f"{tag} `by` must be one of {sorted(ALLOWED_PARTIES)}")
+        if fact.get("status") not in FACT_STATUSES:
+            errors.append(f"{tag} `status` must be one of {sorted(FACT_STATUSES)}")
+        unknown = set(fact) - {
+            "id", "claim", "by", "source", "supported_by", "contradicts", "status", "note"
+        }
+        if unknown:
+            errors.append(f"{tag} Unknown field(s): {', '.join(sorted(map(str, unknown)))}")
+        sources = _as_list(fact.get("source"))
+        if len(sources) != 1:
+            errors.append(f"{tag} `source` must be one citation, e.g. \"(M42, p. 3)\"")
+        for field in ("source", "supported_by", "contradicts"):
+            for ref in _as_list(fact.get(field)):
+                if field == "contradicts" and ref in ids:
+                    if ref == fid:
+                        errors.append(f"{tag} `contradicts` points to itself")
+                    continue
+                if not is_citation(ref):
+                    kind = "a fact id or a citation" if field == "contradicts" else "a citation"
+                    errors.append(f"{tag} `{field}` is not {kind}: {ref!r}")
+                elif field != "source":
+                    checker.check(ref, tag)
+        if len(sources) == 1 and is_citation(sources[0]):
+            checker.check(f"{claim} {sources[0]}", tag)
+        if fact.get("note"):
+            checker.check(str(fact["note"]), tag)
+    return facts
+
+
+def is_citation(text: str) -> bool:
+    m = PAREN_RE.fullmatch(text)
+    if not m:
+        return False
+    citations, unparsed = parse_citation_group(m.group(1))
+    return bool(citations) and not unparsed
+
+
+def _one_line(value: Any) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def collect_index_rows(case_dir: Path, cards_dir: Path, sources_dir: Path) -> list[dict[str, str]]:
+    """One row per document: from its card, or from its transcription if it has no card."""
+    rows: list[dict[str, str]] = []
+    with_card: set[str] = set()
+    for card in sorted(cards_dir.glob("*.md")) if cards_dir.is_dir() else []:
+        meta, _ = split_frontmatter(card.read_text(encoding="utf-8"))
+        if not meta or not str(meta.get("doc_id") or "").strip():
+            continue
+        row = {k: _one_line(meta.get(k)) for k in REGISTRY_HEADER + ["summary"]}
+        row["card_path"] = card.relative_to(case_dir).as_posix()
+        row["full_md_path"] = _one_line(meta.get("full_text_md"))
+        with_card.add(Path(row["full_md_path"]).name)
+        rows.append(row)
+    for full_md in sorted(sources_dir.glob("*.full.md")) if sources_dir.is_dir() else []:
+        meta, _ = split_frontmatter(full_md.read_text(encoding="utf-8"))
+        if full_md.name in with_card or not meta or not str(meta.get("doc_id") or "").strip():
+            continue
+        row = dict.fromkeys(REGISTRY_HEADER + ["summary"], "")
+        m = re.match(r"(\d{4}-\d{2}-\d{2})_[^_]+_(.+)\.full\.md$", full_md.name)
+        row["date"], row["title"] = (m[1], m[2].replace("_", " ")) if m else ("", full_md.name)
+        row["doc_id"] = _one_line(meta["doc_id"])
+        row["drive_url"] = _one_line(meta.get("drive_url"))
+        row["full_md_path"] = full_md.relative_to(case_dir).as_posix()
+        rows.append(row)
+    return sorted(rows, key=lambda r: (r["date"], r["doc_id"]))
+
+
+def render_registry(rows: list[dict[str, str]]) -> str:
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(REGISTRY_HEADER)
+    writer.writerows([r[k] for k in REGISTRY_HEADER] for r in rows)
+    return out.getvalue()
+
+
+def render_timeline(rows: list[dict[str, str]], events: list[dict[str, Any]]) -> str:
+    """Cards plus events without a document. Transcriptions without a card stay in the registry."""
+    entries: list[tuple[str, int, str]] = []
+    for r in rows:
+        if r["card_path"]:
+            entries.append(
+                (
+                    r["date"],
+                    0,
+                    f"- **{r['date']}** | **{r['doc_id']}** (`{r['type']}`, {r['party']}) — "
+                    f"[{r['title']}]({r['card_path']}). {r['summary']}",
+                )
+            )
+    for e in events:
+        note = _one_line(e.get("note"))
+        line = f"- **{_one_line(e.get('date'))}** | Event — {_one_line(e.get('title'))}."
+        entries.append((_one_line(e.get("date")), 1, f"{line} {note}".rstrip()))
+    lines = [
+        "# Case Timeline",
+        "",
+        "<!-- Generated by build_index.py from cards/ and events.yaml. Do not edit by hand. -->",
+        "",
+    ]
+    lines += [text.rstrip() for _, _, text in sorted(entries)] or ["No documents or events yet."]
+    return "\n".join(lines) + "\n"
+
+
+def verify_events(
+    path: Path, checker: CitationChecker, pfx: str, errors: list[str]
+) -> list[dict[str, Any]]:
+    try:
+        events = load_records(path, "events")
+    except ValueError as exc:
+        errors.append(f"[{pfx}{path.name}] {exc}")
+        return []
+    for idx, event in enumerate(events, start=1):
+        tag = f"[{pfx}{path.name}:entry {idx}]"
+        if not is_valid_iso_date(event.get("date")):
+            errors.append(f"{tag} Invalid ISO date in `date`: {event.get('date')!r}")
+        if not _one_line(event.get("title")):
+            errors.append(f"{tag} Missing `title`")
+        unknown = set(event) - {"date", "title", "note"}
+        if unknown:
+            errors.append(f"{tag} Unknown field(s): {', '.join(sorted(map(str, unknown)))}")
+        checker.check(f"{_one_line(event.get('title'))}. {_one_line(event.get('note'))}", tag)
+    return events
+
+
 def split_draft_frontmatter(text: str) -> tuple[int, str]:
     """Return (line number where the body starts, body). A draft needs no frontmatter."""
     m = re.match(r"---[ \t]*\n(?=[\w-]+:).*?\n---[ \t]*(?:\n|\Z)", text, re.DOTALL)
@@ -773,7 +1119,13 @@ def check_drafts(
             errors.append(f"[{pfx}{rel}] Draft is not valid UTF-8, citations cannot be checked")
             continue
         first_line, body = split_draft_frontmatter(text)
+        checker.cited_unconfirmed = set()
         checker.check(body, f"[{pfx}{rel}]", first_line)
+        if checker.cited_unconfirmed:
+            listed = ", ".join(f"({d}, p. {p})" for d, p in sorted(checker.cited_unconfirmed))
+            warnings.append(
+                f"[{pfx}{rel}] Cites pages whose transcription is not confirmed against the PDF: {listed}"
+            )
         checked += 1
     return checked
 
@@ -825,16 +1177,17 @@ def discover_case_dirs(cases_root: Path) -> list[Path]:
 def check_git_tracked_files(root: Path, errors: list[str]) -> int:
     try:
         proc = subprocess.run(
-            ["git", "-C", str(root), "ls-files"],
+            ["git", "-C", str(root), "ls-files", "-z"],
             check=True,
             capture_output=True,
-            text=True,
         )
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:
         errors.append(f"[git] Failed to inspect tracked files via `git ls-files`: {exc}")
         return 0
 
-    tracked = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    # -z keeps non-ASCII names (Hebrew, Russian) as they are instead of quoting them.
+    names = proc.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+    tracked = [name for name in names if name]
     for rel in tracked:
         rel_posix = rel.replace("\\", "/")
         p = Path(rel_posix)
@@ -883,6 +1236,7 @@ def verify_case(
             "drafts_checked": 0,
             "citations_checked": 0,
             "quotes_checked": 0,
+            "facts_checked": 0,
         }
 
     card_files = sorted(cards_dir.glob("*.md"))
@@ -908,7 +1262,10 @@ def verify_case(
             errors.append(f"[{pfx}{card_path.name}] Empty or missing doc_id")
             continue
         if doc_id in cards_by_id:
-            errors.append(f"[{pfx}{card_path.name}] Duplicate doc_id '{doc_id}'")
+            errors.append(
+                f"[{pfx}{card_path.name}] Duplicate doc_id '{doc_id}': give each document its own "
+                "id and link them with `related_ids`"
+            )
             continue
 
         tag = f"[{pfx}{doc_id}]"
@@ -940,6 +1297,10 @@ def verify_case(
             errors.append(
                 f"{tag} Invalid `source_sha256` (expected 64 hex chars): {sha!r}"
             )
+        elif sha.lower() == EMPTY_FILE_SHA256:
+            errors.append(f"{tag} `source_sha256` is the hash of an empty file")
+        if not _one_line(meta.get("summary")):
+            errors.append(f"{tag} `summary` is empty (one sentence, used in TIMELINE.md)")
 
         total_pages = meta.get("total_pages")
         if not isinstance(total_pages, int) or total_pages < 1:
@@ -1015,6 +1376,7 @@ def verify_case(
         full_pages_by_id[doc_id] = page_map
 
     # Check orphan .full.md files
+    orphan_ids: set[str] = set()
     if sources_dir.is_dir():
         referenced_full = {
             c["full_md_path"].resolve()
@@ -1023,8 +1385,15 @@ def verify_case(
         }
         for full_file in sorted(sources_dir.glob("*.full.md")):
             if full_file.resolve() not in referenced_full:
+                full_meta, _ = split_frontmatter(full_file.read_text(encoding="utf-8"))
+                orphan_id = str((full_meta or {}).get("doc_id") or "").strip()
+                if not orphan_id:
+                    errors.append(f"[{pfx}{full_file.name}] Missing doc_id in YAML frontmatter")
+                elif orphan_id in cards_by_id or orphan_id in orphan_ids:
+                    errors.append(f"[{pfx}{full_file.name}] Duplicate doc_id '{orphan_id}'")
+                orphan_ids.add(orphan_id)
                 warnings.append(
-                    f"[{pfx}sources_md] Orphan `.full.md` without matching analytical card: {full_file.name}"
+                    f"[{pfx}sources_md] Transcription without a card (enough for a minor document): {full_file.name}"
                 )
 
     # Pass 2: Verify citations, quotes & related_ids across all cards and drafts in this case.
@@ -1049,78 +1418,30 @@ def verify_case(
             )
     drafts_checked = check_drafts(case_dir / "drafts", checker, pfx, errors, warnings)
 
-    # Pass 3: Verify registry.csv sync
-    if not registry_path.is_file():
-        errors.append(f"[{pfx}registry] Registry file not found: {registry_path}")
-    else:
-        with registry_path.open("r", encoding="utf-8", newline="") as f:
-            rows = list(csv.reader(f))
-        if not rows:
-            errors.append(f"[{pfx}registry] Registry CSV is empty: {registry_path}")
-        else:
-            header = rows[0]
-            if header != REGISTRY_HEADER:
-                errors.append(
-                    f"[{pfx}registry] Invalid header {header}, expected {REGISTRY_HEADER}"
-                )
-            else:
-                reg_by_id: dict[str, dict[str, str]] = {}
-                for row_idx, row in enumerate(rows[1:], start=2):
-                    if not any(cell.strip() for cell in row):
-                        continue
-                    if len(row) != len(REGISTRY_HEADER):
-                        errors.append(
-                            f"[{pfx}registry] Row {row_idx} has {len(row)} columns, expected {len(REGISTRY_HEADER)}"
-                        )
-                        continue
-                    rec = dict(zip(REGISTRY_HEADER, row))
-                    r_id = rec["doc_id"].strip()
-                    if r_id in reg_by_id:
-                        errors.append(
-                            f"[{pfx}registry] Duplicate doc_id '{r_id}' in {registry_path}"
-                        )
-                    reg_by_id[r_id] = rec
+    facts = verify_facts(case_dir / "facts.yaml", checker, pfx, errors)
+    events = verify_events(case_dir / "events.yaml", checker, pfx, errors)
+    verify_transcription_checks(sources_dir, pfx, errors, warnings)
 
-                for doc_id, card in cards_by_id.items():
-                    if doc_id not in reg_by_id:
-                        errors.append(
-                            f"[{pfx}registry] Card '{doc_id}' ({card['path'].name}) missing from {registry_path}"
-                        )
-                    else:
-                        rec = reg_by_id[doc_id]
-                        if Path(rec["card_path"]).name != card["path"].name:
-                            errors.append(
-                                f"[{pfx}registry] card_path mismatch for '{doc_id}': {rec['card_path']!r}"
-                            )
-                        if rec["full_md_path"] != str(
-                            card["meta"].get("full_text_md") or ""
-                        ):
-                            errors.append(
-                                f"[{pfx}registry] full_md_path mismatch for '{doc_id}': {rec['full_md_path']!r} != {card['meta'].get('full_text_md')!r}"
-                            )
-
-                for r_id in reg_by_id:
-                    if r_id not in cards_by_id:
-                        errors.append(
-                            f"[{pfx}registry] Entry '{r_id}' in {registry_path} has no matching card in {cards_dir}"
-                        )
-
-    # Pass 4: Verify TIMELINE.md references every card
-    if not timeline_path.is_file():
-        errors.append(f"[{pfx}timeline] TIMELINE file not found: {timeline_path}")
-    else:
-        timeline_text = timeline_path.read_text(encoding="utf-8")
-        for doc_id, card in cards_by_id.items():
-            if card["path"].name not in timeline_text:
-                errors.append(
-                    f"[{pfx}timeline] Card '{doc_id}' ({card['path'].name}) is not linked in {timeline_path}"
-                )
+    # Pass 3: The registry and the timeline are generated, so they must match their sources.
+    rows = collect_index_rows(case_dir, cards_dir, sources_dir)
+    for path, expected in (
+        (registry_path, render_registry(rows)),
+        (timeline_path, render_timeline(rows, events)),
+    ):
+        if not path.is_file():
+            errors.append(f"[{pfx}{path.name}] File not found, run build_index.py")
+        elif path.read_text(encoding="utf-8") != expected:
+            errors.append(
+                f"[{pfx}{path.name}] Does not match the cards and events.yaml. "
+                "Do not edit it by hand, run build_index.py"
+            )
 
     return {
         "cards_checked": len(cards_by_id),
         "drafts_checked": drafts_checked,
         "citations_checked": checker.citations_checked,
         "quotes_checked": checker.quotes_checked,
+        "facts_checked": len(facts),
     }
 
 
@@ -1138,7 +1459,8 @@ def verify_repository(
     warnings: list[str] = []
     cases_checked = 0
     totals = dict.fromkeys(
-        ("cards_checked", "drafts_checked", "citations_checked", "quotes_checked"), 0
+        ("cards_checked", "drafts_checked", "citations_checked", "quotes_checked", "facts_checked"),
+        0,
     )
 
     if case_dir is not None:
@@ -1235,7 +1557,7 @@ def main() -> None:
     parser.add_argument(
         "--check-git",
         action="store_true",
-        help="Verify tracked Git files contain zero binaries, inbox/ files, or secrets",
+        help="Verify tracked Git files contain no binaries, inbox/ files, or secrets",
     )
     args = parser.parse_args()
 
@@ -1261,6 +1583,7 @@ def main() -> None:
         f"Drafts checked: {stats.get('drafts_checked', 0)} | "
         f"Citations checked: {stats.get('citations_checked', 0)} | "
         f"Quotes checked: {stats.get('quotes_checked', 0)} | "
+        f"Facts checked: {stats.get('facts_checked', 0)} | "
         f"Git files scanned: {stats.get('git_files_checked', 0)}"
     )
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import re
 import shutil
 import subprocess
 import tempfile
@@ -42,13 +44,13 @@ class TestVerifyRepo(unittest.TestCase):
         res_native = mod.verify_repository(root=REPO_ROOT, case_dir=SAMPLE_CASE_SRC)
         self.assertEqual(res_native["errors"], [])
         self.assertEqual(res_native["stats"]["cases_checked"], 1)
-        self.assertEqual(res_native["stats"]["cards_checked"], 1)
-        self.assertEqual(res_native["stats"]["quotes_checked"], 3)
+        self.assertEqual(res_native["stats"]["cards_checked"], 2)
+        self.assertEqual(res_native["stats"]["quotes_checked"], 5)
 
         with mock.patch.object(mod, "yaml", None):
             res_fallback = mod.verify_repository(root=REPO_ROOT, case_dir=SAMPLE_CASE_SRC)
         self.assertEqual(res_fallback["errors"], [])
-        self.assertEqual(res_fallback["stats"]["quotes_checked"], 3)
+        self.assertEqual(res_fallback["stats"]["quotes_checked"], 5)
 
     def test_multi_case_root_validates_all_active_cases_and_skips_template(self) -> None:
         mod = load_module()
@@ -62,8 +64,8 @@ class TestVerifyRepo(unittest.TestCase):
             res = mod.verify_repository(root=root, cases_root=cases_root)
             self.assertEqual(res["errors"], [])
             self.assertEqual(res["stats"]["cases_checked"], 2)
-            self.assertEqual(res["stats"]["cards_checked"], 2)
-            self.assertEqual(res["stats"]["quotes_checked"], 6)
+            self.assertEqual(res["stats"]["cards_checked"], 4)
+            self.assertEqual(res["stats"]["quotes_checked"], 10)
 
     def test_root_repo_git_check_passes_with_zero_binaries(self) -> None:
         mod = load_module()
@@ -152,8 +154,37 @@ class TestVerifyRepo(unittest.TestCase):
             )
             res = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
             self.assertTrue(any("Invalid ISO date" in e for e in res["errors"]), res["errors"])
-            self.assertTrue(any("registry]" in e for e in res["errors"]), res["errors"])
-            self.assertTrue(any("timeline]" in e for e in res["errors"]), res["errors"])
+            self.assertTrue(any("acme/registry.csv]" in e for e in res["errors"]), res["errors"])
+            self.assertTrue(any("acme/TIMELINE.md]" in e for e in res["errors"]), res["errors"])
+
+    def test_git_check_sees_binaries_with_hebrew_names(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "\u05d4\u05d7\u05dc\u05d8\u05d4.pdf").write_bytes(b"%PDF-1.4\n")
+            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+            subprocess.run(["git", "-C", tmp, "add", "-f", "-A"], check=True)
+            errors: list[str] = []
+            mod.check_git_tracked_files(root, errors)
+            self.assertTrue(any("\u05d4\u05d7\u05dc\u05d8\u05d4.pdf" in e for e in errors), errors)
+
+    def test_empty_file_hash_and_shared_id_are_errors(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = copy_sample_case(Path(tmp) / "acme")
+            empty = hashlib.sha256(b"").hexdigest()
+            for key in ("card", "full"):
+                text = paths[key].read_text(encoding="utf-8")
+                text = re.sub(r'source_sha256: "[0-9a-f]{64}"', f'source_sha256: "{empty}"', text)
+                paths[key].write_text(text, encoding="utf-8")
+            letter = next(paths["cards"].glob("*L02*"))
+            letter.write_text(
+                letter.read_text(encoding="utf-8").replace('doc_id: "L02"', 'doc_id: "M01"'),
+                encoding="utf-8",
+            )
+            errors = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])["errors"]
+            self.assertTrue(any("empty file" in e for e in errors), errors)
+            self.assertTrue(any("related_ids" in e for e in errors), errors)
 
     def test_detects_forbidden_binary_and_nested_inbox_in_git(self) -> None:
         mod = load_module()

@@ -1,0 +1,12 @@
+# Statements in dispute: who said what, what supports it, what it contradicts.
+# Every reference is a page citation. `contradicts` takes fact ids or citations.
+#
+# - id: "F01"
+#   claim: "All 2025 invoices were delivered"
+#   by: opponent               # court | self | opponent | expert | third_party
+#   source: "(L04, p. 1)"      # where it was said
+#   supported_by: []           # e.g. ["(E07, p. 2)"]
+#   contradicts: ["F02", "(M42, p. 3)"]
+#   status: disputed           # open | disputed | admitted | decided
+#   note: ""
+facts: []

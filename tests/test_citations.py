@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / ".agents/skills/repo-audit/scripts/verify_repo.py"
+BUILD_INDEX = SCRIPT_PATH.with_name("build_index.py")
 SAMPLE_CASE_SRC = REPO_ROOT / "examples/acme-v-doe"
 CARD = "cards/2026-01-15_M01_Sample_Discovery_Order.md"
 
@@ -62,6 +64,26 @@ class CitationTestCase(unittest.TestCase):
         # A transcription without a card: minor papers do not need one.
         (self.case / "sources_md/2026-02-01_D05_Decision.full.md").write_text(
             HEBREW_SOURCE, encoding="utf-8"
+        )
+        for full_md in (self.case / "sources_md").glob("*.full.md"):
+            self.mark_cross_checked(full_md)
+        self.rebuild_indexes()
+
+    def mark_cross_checked(self, full_md: Path) -> None:
+        meta, body = self.mod.split_frontmatter(full_md.read_text(encoding="utf-8"))
+        pages = [
+            {"page": n, "status": "cross-checked", "text_sha256": self.mod.page_text_sha256(text)}
+            for n, text in self.mod.parse_full_md_pages(body)[1].items()
+        ]
+        self.mod.check_file_for(full_md).write_text(
+            json.dumps({"source_sha256": meta.get("source_sha256"), "pages": pages}),
+            encoding="utf-8",
+        )
+
+    def rebuild_indexes(self) -> None:
+        subprocess.run(
+            [sys.executable, str(BUILD_INDEX), "--case-dir", str(self.case)],
+            check=True, capture_output=True,
         )
 
     def run_draft(self, text: str) -> tuple[list[str], list[str]]:
@@ -239,7 +261,7 @@ class CitationTestCase(unittest.TestCase):
             '> "Any confidentiality',
         )
         self.assertEqual(res["errors"], [])
-        self.assertEqual(res["stats"]["quotes_checked"], 4)
+        self.assertEqual(res["stats"]["quotes_checked"], 6)
 
     def test_card_without_a_verified_quote_gets_a_warning(self) -> None:
         path = self.case / CARD

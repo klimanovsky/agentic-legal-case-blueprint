@@ -11,11 +11,10 @@ counsel:
   self: "Sample Counsel LLP"
   opponent: "Opposing Counsel PC"
 drive_root_url: "https://drive.google.com/drive/folders/EXAMPLE_ONLY"
-deadline_basis_notes: "Fictional sample case; calendar days unless otherwise specified by court order."
 status: "active"
 ---
 
 # Case Profile — Acme Corp. v. Doe Consulting LLC
 
 ## Overview
-100% fictional commercial contract dispute used to demonstrate the **1 PDF = 2 Markdown Files** pattern, deterministic deadline auditing, and repository integrity verification.
+100% fictional commercial contract dispute used to demonstrate the **1 PDF = 2 Markdown Files** pattern and deterministic repository integrity verification.

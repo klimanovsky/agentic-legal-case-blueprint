@@ -1,19 +1,13 @@
 ---
 doc_id: ""                    # e.g., M42
 date: ""                      # Document date (YYYY-MM-DD)
-received_date: ""             # Actual receipt/service date (important for statutory deadlines)
+received_date: ""             # Actual receipt/service date, if it differs from `date`
 type: ""                      # decision | motion | claim | response | protocol | evidence | correspondence
 party: ""                     # court | self | opponent | expert | third_party
 status: "active"              # active | pending | fulfilled | appealed | superseded | info
 title: ""                     # Short descriptive title
 related_ids: []               # Linked doc_ids, e.g., ["M41", "E03"]
-topics: []                    # Issue tags, e.g., ["discovery", "deadlines"]
-deadlines: []
-  # Example entry:
-  # - date: "2026-05-28"
-  #   owner: "opponent"       # self | opponent | court | third_party
-  #   action: "Produce requested 2025 bank statements"
-  #   done: false
+topics: []                    # Issue tags, e.g., ["discovery", "costs"]
 language: ""                  # Original language ISO code: en | he | ru, etc.
 total_pages: 0
 source_file: ""               # Original PDF filename
@@ -30,12 +24,7 @@ Concise 3-5 sentence summary: who filed/issued the document, what was decided or
 
 ## Key Facts & Rulings
 - Fact or ruling 1 ({{doc_id}}, p. X)
-- Fact or ruling 2 ({{doc_id}}, p. Y)
-
-## Obligations & Procedural Deadlines
-| Deadline | Owner | Required Action | Source | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| YYYY-MM-DD | Party | Action description | ({{doc_id}}, p. X) | Open |
+- Obligation or time limit, worded as in the document, never as a calculated date ({{doc_id}}, p. Y)
 
 ## Verbatim Quotes
 > "Exact character-for-character quote from the original without corrections."

@@ -11,7 +11,9 @@ Verifies:
   1. YAML card schemas, ISO dates, SHA-256 format, and unique doc_ids per case.
   2. Verbatim `.full.md` physical page anchor integrity (1..total_pages).
   3. `[ILLEGIBLE` synchronization between `.full.md` and YAML `illegible_pages`.
-  4. Verbatim quote accuracy on the exact cited physical page (`(<DOC_ID>, p. N)`).
+  4. Every `(<DOC_ID>, p. N)` citation in `cards/` and `drafts/` resolves to an existing
+     document and physical page, and quoted text next to it is on that page word for word.
+     Paraphrases cannot be checked. Text the script had to skip is reported as a warning.
   5. Cross-index synchronization across `cards/`, `sources_md/`, `registry.csv`, `TIMELINE.md`.
   6. Zero case binaries, `inbox/` files (at any depth), or secrets in tracked Git files (`--check-git`).
 
@@ -26,6 +28,7 @@ import datetime as dt
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +47,6 @@ REQUIRED_CARD_KEYS = {
     "title",
     "related_ids",
     "topics",
-    "deadlines",
     "language",
     "total_pages",
     "source_file",
@@ -107,9 +109,6 @@ FORBIDDEN_SECRET_EXTS = {".pem", ".key"}
 
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 PAGE_ANCHOR_RE = re.compile(r"^<!--\s*page:\s*(\d+)\s*-->$", re.MULTILINE)
-CITATION_RE = re.compile(
-    r"\(([^,()]+),\s*(?:pp?\.)\s*(\d+)(?:\s*-\s*(\d+))?\)"
-)
 
 
 def _strip_quotes(val: str) -> str:
@@ -169,7 +168,6 @@ def _fallback_parse_frontmatter(fm_text: str) -> dict[str, Any]:
     data: dict[str, Any] = {}
     lines = fm_text.splitlines()
     section: str | None = None
-    current_dl: dict[str, Any] | None = None
 
     for raw in lines:
         stripped = raw.strip()
@@ -177,9 +175,6 @@ def _fallback_parse_frontmatter(fm_text: str) -> dict[str, Any]:
             continue
 
         if not raw.startswith((" ", "\t")):
-            if current_dl is not None:
-                data.setdefault("deadlines", []).append(current_dl)
-                current_dl = None
             section = None
 
             if ":" in stripped:
@@ -187,7 +182,7 @@ def _fallback_parse_frontmatter(fm_text: str) -> dict[str, Any]:
                 key = key.strip()
                 cleaned = _strip_inline_comment(rest)
                 if cleaned == "":
-                    if key in ("related_ids", "topics", "deadlines", "illegible_pages"):
+                    if key in ("related_ids", "topics", "illegible_pages"):
                         data[key] = []
                         section = key
                     else:
@@ -200,21 +195,6 @@ def _fallback_parse_frontmatter(fm_text: str) -> dict[str, Any]:
             if stripped.startswith("-"):
                 item = _parse_scalar(stripped[1:].strip())
                 data.setdefault(section, []).append(item)
-        elif section == "deadlines":
-            if stripped.startswith("-"):
-                if current_dl is not None:
-                    data.setdefault("deadlines", []).append(current_dl)
-                current_dl = {}
-                rest = stripped[1:].strip()
-                if ":" in rest:
-                    k, _, v = rest.partition(":")
-                    current_dl[k.strip()] = _parse_scalar(v)
-            elif current_dl is not None and ":" in stripped:
-                k, _, v = stripped.partition(":")
-                current_dl[k.strip()] = _parse_scalar(v)
-
-    if current_dl is not None:
-        data.setdefault("deadlines", []).append(current_dl)
 
     return data
 
@@ -267,80 +247,535 @@ def extract_section(body: str, heading: str) -> str:
     return match.group(1) if match else ""
 
 
-def extract_verbatim_quotes(body: str) -> list[dict[str, Any]]:
-    section = extract_section(body, "Verbatim Quotes")
-    if not section.strip():
-        return []
+# --- Citations and quotes -------------------------------------------------------------
 
-    quotes: list[dict[str, Any]] = []
-    block_lines: list[str] = []
+DASHES = "\\-\u2010\u2011\u2012\u2013\u2014\u2212"
+# Invisible direction marks that word processors insert into Hebrew text.
+BIDI_MARKS_RE = re.compile("[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 
-    def flush_block(lines: list[str]) -> None:
-        if not lines:
-            return
-        cleaned = [re.sub(r"^>\s?", "", ln).rstrip() for ln in lines]
-        joined_lower = "\n".join(cleaned).lower()
-        if "working translation" in joined_lower and not any(
-            CITATION_RE.search(ln) for ln in cleaned
-        ):
-            return
+CITATION_ITEM_RE = re.compile(
+    r"(?:(?P<slug>[\w.\-]+)\s*:\s*)?"
+    r"(?P<doc>[^\s,;:()\[\]]+)\s*,\s*pp?\.\s*(?P<start>\d+)"
+    rf"(?:\s*[{DASHES}]\s*(?P<end>\d+))?"
+)
+PAREN_RE = re.compile(r"\(([^()]*)\)")
+# A page reference in any wording, including Hebrew and Russian, or an unfilled `p. X`.
+_PAGE_WORD = r"(?:pp?\b\.?|pages?\b|pgs?\b\.?|עמודים|עמוד|עמ['׳]?|стр\b\.?|с\.)"
+PAGE_REF_RE = re.compile(rf"(?<!\w){_PAGE_WORD}\s*(?:\d|[XYN?](?!\w))", re.IGNORECASE)
+DOC_ID_LIKE = r"(?<!\w)[A-Z]{1,3}\d{1,4}(?!\w)"
+LOOSE_CITATION_RE = re.compile(
+    rf"{DOC_ID_LIKE}[\s,|:]{{1,4}}{_PAGE_WORD}\s*(?:\d+|[XYN?](?!\w))"
+)
+ELLIPSIS_RE = re.compile(r"\[\s*(?:\.{3}|…)\s*\]|\.{3,}|…")
+TRANSLATION_LABEL = "working translation"
+VERBATIM_SECTION = "Verbatim Quotes"
 
-        citation_match = None
-        quote_parts: list[str] = []
-        for ln in cleaned:
-            stripped = ln.strip()
-            if not stripped:
-                continue
-            if stripped.startswith(
-                ("*Working Translation", "_Working Translation", "Working Translation:")
-            ):
-                continue
-            m = CITATION_RE.search(stripped)
-            if m and (
-                stripped.startswith("—")
-                or stripped.startswith("--")
-                or stripped.startswith("-")
-            ):
-                citation_match = m
-            else:
-                quote_parts.append(stripped)
-
-        if not quote_parts:
-            return
-
-        raw_quote = " ".join(quote_parts).strip()
-        if len(raw_quote) >= 2 and raw_quote[0] == '"' and raw_quote[-1] == '"':
-            raw_quote = raw_quote[1:-1]
-        raw_quote = raw_quote.replace('\\"', '"')
-
-        entry: dict[str, Any] = {
-            "quote": raw_quote,
-            "doc_id": None,
-            "start_page": None,
-            "end_page": None,
-        }
-        if citation_match:
-            entry["doc_id"] = citation_match.group(1).strip()
-            entry["start_page"] = int(citation_match.group(2))
-            entry["end_page"] = (
-                int(citation_match.group(3))
-                if citation_match.group(3)
-                else int(citation_match.group(2))
-            )
-        quotes.append(entry)
-
-    for line in section.splitlines():
-        if line.lstrip().startswith(">"):
-            block_lines.append(line)
-        else:
-            flush_block(block_lines)
-            block_lines = []
-    flush_block(block_lines)
-    return quotes
+QUOTE_CHARS_TO_STRAIGHT = str.maketrans(
+    {c: '"' for c in "“”„‟«»״"} | {c: "'" for c in "‘’‚‛׳"} | {c: "-" for c in "‐‑‒–—−"}
+)
+# One-letter Hebrew prefixes that may be attached before an opening quotation mark.
+HEBREW_PREFIXES = set("ומשהכלב")
 
 
-def normalize_for_multiline_match(text: str) -> str:
+def _is_hebrew(ch: str) -> bool:
+    return "\u05d0" <= ch <= "\u05ea"
+
+
+def normalize_wording(text: str) -> str:
+    """Drop differences that are not wording: spacing, Markdown emphasis, quote/dash glyphs."""
+    text = BIDI_MARKS_RE.sub("", unicodedata.normalize("NFC", text))
+    text = text.replace('\\"', '"').translate(QUOTE_CHARS_TO_STRAIGHT)
+    text = re.sub(r"\*+|__+|`", "", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _page_wording(page_text: str) -> str:
+    """Page text without the `###### [ID | p. N]` anchor line and `---` separators."""
+    kept = [
+        ln
+        for ln in page_text.splitlines()
+        if not re.match(r"^\s*(?:######\s*\[[^\]]*\|\s*p\.\s*\d+\]|-{3,})\s*$", ln)
+    ]
+    return normalize_wording("\n".join(kept))
+
+
+def _find_wording(needle: str, haystack: str, start: int = 0) -> int:
+    """Index just past `needle` in `haystack`, matching whole words and numbers only.
+
+    Without this, a quote of "4 days" would match inside "14 days", and "$14" inside "$14,500".
+    """
+    if not needle:
+        return -1
+    pos = haystack.find(needle, start)
+    while pos != -1:
+        end = pos + len(needle)
+        before, after = haystack[:pos][-2:], haystack[end : end + 2]
+        first, last = needle[0], needle[-1]
+        ok = True
+        if first.isalnum() and not _is_hebrew(first) and before:
+            ok = not before[-1].isalnum() and not (
+                first.isdigit() and len(before) == 2 and before[1] in ".,"
+                and before[0].isdigit()
+            )
+        if ok and last.isalnum() and after:
+            ok = not after[0].isalnum() and not (
+                last.isdigit() and len(after) == 2 and after[0] in ".,"
+                and after[1].isdigit()
+            )
+        if ok:
+            return end
+        pos = haystack.find(needle, pos + 1)
+    return -1
+
+
+def quote_is_on_pages(
+    quote: str, page_map: dict[int, str], pages: list[int], lenient: bool = False
+) -> bool:
+    """`lenient` also accepts a marked omission (`...`) and closing punctuation of the draft."""
+    target = normalize_wording(" ".join(_page_wording(page_map[p]) for p in pages))
+    wording = normalize_wording(quote)
+    if _find_wording(wording, target) != -1:
+        return True
+    if not lenient:
+        return False
+    pos = 0
+    fragments = [f.strip(" ,.;:") for f in ELLIPSIS_RE.split(wording)]
+    fragments = [f for f in fragments if f]
+    for fragment in fragments:
+        pos = _find_wording(fragment, target, pos)
+        if pos == -1:
+            return False
+    return bool(fragments)
+
+
+def locate_quote(quote: str, page_map: dict[int, str]) -> str:
+    pages = sorted(page_map)
+    found = [p for p in pages if quote_is_on_pages(quote, page_map, [p])]
+    if found:
+        return f" (found on physical page(s) {found} instead)"
+    for a, b in zip(pages, pages[1:]):
+        if quote_is_on_pages(quote, page_map, [a, b]):
+            return f" (found across physical pages {a}-{b}; cite both)"
+    return " (not found verbatim anywhere in source)"
+
+
+def parse_citation_group(inner: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse the inside of `(...)`. Returns (citations, page references it could not parse)."""
+    citations: list[dict[str, Any]] = []
+    unparsed: list[str] = []
+    for item in re.split(r";", inner):
+        item = re.sub(r"[*`]", "", item).strip()
+        m = CITATION_ITEM_RE.fullmatch(item)
+        if m:
+            start = int(m["start"])
+            citations.append(
+                {
+                    "slug": m["slug"],
+                    "doc_id": m["doc"],
+                    "start": start,
+                    "end": int(m["end"]) if m["end"] else start,
+                    "text": item,
+                }
+            )
+        elif PAGE_REF_RE.search(item):
+            unparsed.append(item)
+    return citations, unparsed
+
+
+def find_quote_spans(text: str) -> tuple[list[tuple[int, int]], bool]:
+    """Spans of quoted text including the marks, plus True if a mark is left unclosed.
+
+    A straight `"` or Hebrew gershayim inside a word (`עו"ד`) is not a quotation mark. One
+    after a Hebrew prefix (`ה"חוזה"`) is.
+    """
+    paired = {"“": "”", "„": "“”", "«": "»"}
+    spans: list[tuple[int, int]] = []
+    i, n = 0, len(text)
+    unclosed = False
+    while i < n:
+        ch = text[i]
+        if ch in paired:
+            ends = [e for e in (text.find(c, i + 1) for c in paired[ch]) if e != -1]
+            if not ends:
+                unclosed = True
+                i += 1
+                continue
+            end = min(ends)
+            spans.append((i, end + 1))
+            i = end + 1
+            continue
+        if ch in '"״' and _opens_quote(text, i):
+            end = i + 1
+            while end < n and not (text[end] in '"״”' and _closes_quote(text, end)):
+                end += 1
+            if end >= n:
+                unclosed = True
+                i += 1
+                continue
+            spans.append((i, end + 1))
+            i = end + 1
+            continue
+        i += 1
+    return spans, unclosed
+
+
+def _opens_quote(text: str, i: int) -> bool:
+    if i > 0 and text[i - 1] == "\\":
+        return False
+    if i + 1 >= len(text) or text[i + 1].isspace():
+        return False
+    if i == 0 or not text[i - 1].isalnum():
+        return True
+    if not _is_hebrew(text[i - 1]):
+        return False
+    j = i
+    while j > 0 and text[j - 1].isalnum():
+        j -= 1
+    prefix = text[j:i]
+    k = i + 1
+    while k < len(text) and text[k].isalnum():
+        k += 1
+    return set(prefix) <= HEBREW_PREFIXES and k - i - 1 >= 2
+
+
+def _closes_quote(text: str, i: int) -> bool:
+    if text[i - 1] == "\\" or text[i - 1].isspace():
+        return False
+    return i + 1 >= len(text) or not text[i + 1].isalnum()
+
+
+def strip_outer_quotes(text: str) -> str:
+    text = text.strip()
+    if len(text) >= 2 and text[0] in '"“„«״' and text[-1] in '"”“»״':
+        return text[1:-1].strip()
+    return text
+
+
+def parse_block_quote(lines: list[str]) -> tuple[str, list[dict[str, Any]], list[str]] | None:
+    """Split a `>` block into (quote, citations on its attribution line, bad references).
+
+    Returns None for a labelled Working Translation that carries no attribution line.
+    """
+    quote_parts: list[str] = []
+    citations: list[dict[str, Any]] = []
+    bad: list[str] = []
+    translation = False
+    for raw in lines:
+        stripped = re.sub(r"^\s*>\s?", "", raw).strip()
+        if not stripped:
+            continue
+        if stripped.lstrip("*_ ").lower().startswith(TRANSLATION_LABEL):
+            translation = True
+            continue
+        groups = [parse_citation_group(m.group(1)) for m in PAREN_RE.finditer(stripped)]
+        only_citation = not re.sub(r"[\s*_.]", "", PAREN_RE.sub("", stripped))
+        if any(c or b for c, b in groups) and (
+            re.match(rf"[{DASHES}]", stripped) or only_citation
+        ):
+            for c, b in groups:
+                citations += c
+                bad += b
+        else:
+            quote_parts.append(stripped)
+    if translation and not citations:
+        return None
+    return strip_outer_quotes(" ".join(quote_parts)), citations, bad
+
+
+def iter_blocks(body: str) -> list[dict[str, Any]]:
+    """Split Markdown into paragraphs, list items, table rows, headings and `>` blocks."""
+    blocks: list[dict[str, Any]] = []
+    section = ""
+    current: dict[str, Any] | None = None
+    for num, line in enumerate(body.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            current = None
+            continue
+        heading = re.match(r"^#{1,6}\s+(.*)", stripped)
+        if heading:
+            if re.match(r"^##?\s", stripped):
+                section = heading.group(1).strip()
+            blocks.append(
+                {"kind": "text", "line": num, "lines": [stripped], "section": section}
+            )
+            current = None
+            continue
+        kind = "quote" if stripped.startswith(">") else "text"
+        starts_new = (
+            current is None
+            or current["kind"] != kind
+            or (kind == "text" and re.match(r"(?:[-*+]|\d+[.)])\s|\|", stripped))
+        )
+        if starts_new:
+            current = {"kind": kind, "line": num, "lines": [], "section": section}
+            blocks.append(current)
+        current["lines"].append(line)
+    return blocks
+
+
+class CitationChecker:
+    """Checks every `(<DOC_ID>, p. N)` citation and the quotes next to it in one case."""
+
+    def __init__(
+        self,
+        case_dir: Path,
+        pages_by_id: dict[str, dict[int, str]],
+        errors: list[str],
+        warnings: list[str],
+    ) -> None:
+        self.case_dir = case_dir
+        self.pages_by_id = pages_by_id
+        self.errors = errors
+        self.warnings = warnings
+        self.other_cases: dict[str, dict[str, dict[int, str]] | None] = {}
+        self.citations_checked = 0
+        self.quotes_checked = 0
+
+    def _pages_for(self, cite: dict[str, Any]) -> tuple[dict[int, str] | None, str]:
+        slug = cite["slug"]
+        if not slug or slug == self.case_dir.resolve().name:
+            pages = self.pages_by_id.get(cite["doc_id"])
+            return pages, f"unknown doc_id '{cite['doc_id']}'"
+        if slug not in self.other_cases:
+            other = self.case_dir.resolve().parent / slug
+            known = not slug.startswith((".", "_")) and other.is_dir()
+            self.other_cases[slug] = load_source_pages(other / "sources_md") if known else None
+        docs = self.other_cases[slug]
+        if docs is None:
+            return None, f"unknown case '{slug}'"
+        return docs.get(cite["doc_id"]), f"unknown doc_id '{cite['doc_id']}' in case '{slug}'"
+
+    def _resolve(self, cite: dict[str, Any], tag: str, what: str) -> None:
+        """Fill `cite['pages']`; report a document or page that does not exist."""
+        self.citations_checked += 1
+        cite["pages"], cite["page_map"] = [], {}
+        page_map, problem = self._pages_for(cite)
+        if page_map is None:
+            self.errors.append(f"{tag} {what} cites {problem}: ({cite['text']})")
+            return
+        wanted = range(cite["start"], cite["end"] + 1)
+        if not wanted or cite["start"] < 1 or cite["end"] > max(page_map, default=0) or any(
+            p not in page_map for p in wanted
+        ):
+            self.errors.append(
+                f"{tag} {what} cites non-existent physical page(s) "
+                f"{cite['start']}-{cite['end']} in {cite['doc_id']}: ({cite['text']})"
+            )
+            return
+        cite["pages"], cite["page_map"] = list(wanted), page_map
+
+    def _check_quote(
+        self, quote: str, cites: list[dict[str, Any]], tag: str, lenient: bool, soft: bool = False
+    ) -> bool:
+        usable = [c for c in cites if c["pages"]]
+        if not usable:
+            return False  # the citation itself is already reported
+        self.quotes_checked += 1
+        if any(quote_is_on_pages(quote, c["page_map"], c["pages"], lenient) for c in usable):
+            return True
+        first = usable[0]
+        message = (
+            f"{tag} Verbatim quote mismatch for ({first['text']}): {quote[:65]!r}"
+            f"{locate_quote(quote, first['page_map'])}"
+        )
+        (self.warnings if soft else self.errors).append(message)
+        return False
+
+    def check(self, body: str, tag: str, first_line: int | None = None) -> int:
+        """Check one card body or draft. Returns the number of quotes verified."""
+        verified = 0
+        translations = 0
+        body = BIDI_MARKS_RE.sub("", body)
+        body = HTML_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), body)
+        blocks = iter_blocks(body)
+        for idx, block in enumerate(blocks):
+            where = tag
+            if first_line is not None:
+                where = f"{tag[:-1]}:{first_line + block['line'] - 1}]"
+            if block["kind"] == "quote":
+                strict = block["section"] == VERBATIM_SECTION
+                parsed = parse_block_quote(block["lines"])
+                if parsed is None:
+                    translations += 1
+                    continue
+                quote, cites, bad = parsed
+                if quote and not cites and not bad and not strict and idx + 1 < len(blocks):
+                    # Attribution written as its own paragraph under the block quote.
+                    following = " ".join(blocks[idx + 1]["lines"]).strip()
+                    m = re.fullmatch(rf"[{DASHES}\s*_]*\(([^()]*)\)[\s*_.]*", following)
+                    if m:
+                        cites = parse_citation_group(m.group(1))[0]
+                if cites or bad or strict:
+                    if not quote and not cites and not bad:
+                        continue
+                    self._report_unparsed(bad, where)
+                    for c in cites:
+                        self._resolve(c, where, "Verbatim quote")
+                    if not cites and not bad:
+                        self.errors.append(
+                            f"{where} Verbatim quote missing `(<DOC_ID>, p. N)` citation: {quote[:60]!r}"
+                        )
+                    elif quote and self._check_quote(quote, cites, where, lenient=not strict):
+                        verified += 1
+                    continue
+            text = " ".join(re.sub(r"^\s*>\s?", "", ln).strip() for ln in block["lines"])
+            ok, skipped = self._check_text(text, where, block["kind"] == "quote")
+            verified += ok
+            translations += skipped
+        if translations:
+            self.warnings.append(
+                f"{tag} {translations} block(s) labelled Working Translation: "
+                "the translated wording was not checked"
+            )
+        return verified
+
+    def _report_unparsed(self, items: list[str], tag: str) -> None:
+        for item in items:
+            if re.search(DOC_ID_LIKE, item) or any(
+                re.search(rf"(?<!\w){re.escape(d)}(?!\w)", item) for d in self.pages_by_id
+            ):
+                self.errors.append(
+                    f"{tag} Unrecognized citation ({item}); use `(<DOC_ID>, p. N)` "
+                    "or `(<DOC_ID>, pp. N-M)`, several separated by `;`"
+                )
+            else:
+                self.warnings.append(
+                    f"{tag} Page reference does not name a case document and was not checked: ({item})"
+                )
+
+    def _check_text(self, text: str, tag: str, in_block_quote: bool) -> tuple[int, int]:
+        text = re.sub(r"\*+|__+", "", text)
+        spans, unclosed = find_quote_spans(text)
+        groups: list[dict[str, Any]] = []
+        for m in PAREN_RE.finditer(text):
+            cites, bad = parse_citation_group(m.group(1))
+            if cites or bad:
+                groups.append({"start": m.start(), "end": m.end(), "cites": cites, "bad": bad})
+
+        def inside(group: dict[str, Any]) -> bool:
+            return any(s < group["start"] and group["end"] < e for s, e in spans)
+
+        outer = [g for g in groups if not inside(g)]
+        for g in outer:
+            self._report_unparsed(g["bad"], tag)
+            for c in g["cites"]:
+                self._resolve(c, tag, "Text")
+        outer_cited = [g for g in outer if g["cites"]]
+
+        # Page references written without the required parentheses would escape the check.
+        rest = list(text)
+        for s, e in spans + [(g["start"], g["end"]) for g in outer]:
+            rest[s:e] = " " * (e - s)
+        for m in LOOSE_CITATION_RE.finditer("".join(rest)):
+            self._report_unparsed([m.group(0)], tag)
+
+        for m in re.finditer(rf"\(\s*({DOC_ID_LIKE})\s*\)", "".join(rest)):
+            self.warnings.append(
+                f"{tag} Document reference has no page and was not checked: ({m.group(1)})"
+            )
+
+        translation = TRANSLATION_LABEL in text.lower()
+        verified = 0
+        for s, e in spans:
+            quote = text[s + 1 : e - 1].strip()
+            cites: list[dict[str, Any]] = []
+            direct = False
+            # A citation placed inside the closing quotation mark belongs to the quote.
+            tail = re.search(r"\(([^()]*)\)[\s.]*$", quote)
+            if tail and parse_citation_group(tail.group(1))[0]:
+                cites = parse_citation_group(tail.group(1))[0]
+                following = [g for g in outer_cited if g["start"] >= e]
+                whole_on_page = any(
+                    quote_is_on_pages(quote, c["page_map"], c["pages"], True)
+                    for g in following
+                    for c in g["cites"]
+                    if c["pages"]
+                )
+                if whole_on_page:
+                    cites = []  # the source itself contains this reference
+                else:
+                    quote = quote[: tail.start()].strip()
+                    direct = True
+                    for c in cites:
+                        self._resolve(c, tag, "Text")
+            if not cites:
+                after = next((g for g in outer_cited if g["start"] >= e), None)
+                before = next((g for g in reversed(outer_cited) if g["end"] <= s), None)
+                if after and not re.search(r"\w", text[e : after["start"]]):
+                    cites, direct = after["cites"], True
+                else:
+                    cites = [c for g in (after, before) if g for c in g["cites"]]
+            if not re.search(r"\w", quote):
+                continue
+            words = len(quote.split())
+            if translation:
+                continue
+            if not cites:
+                if words >= 4:
+                    self.warnings.append(
+                        f"{tag} Quoted text has no page citation and was not checked: {quote[:65]!r}"
+                    )
+                continue
+            # Short quoted terms away from the citation are often not quotations at all.
+            soft = not direct and words <= 2 and not re.search(r"\d", quote)
+            verified += self._check_quote(quote, cites, tag, lenient=True, soft=soft)
+
+        if unclosed and outer_cited:
+            self.warnings.append(
+                f"{tag} Quotation mark is never closed, the quote was not checked: {text[:65]!r}"
+            )
+        if in_block_quote and outer_cited and not spans:
+            self.warnings.append(
+                f"{tag} Block quote has a citation but no quotation marks or `— (<DOC_ID>, p. N)` "
+                f"line, its wording was not checked: {text[:65]!r}"
+            )
+        return verified, int(translation and bool(spans))
+
+
+def load_source_pages(sources_dir: Path) -> dict[str, dict[int, str]]:
+    """Map doc_id to its pages for every transcription, with or without a card."""
+    pages: dict[str, dict[int, str]] = {}
+    if sources_dir.is_dir():
+        for full_file in sorted(sources_dir.glob("*.full.md")):
+            meta, body = split_frontmatter(full_file.read_text(encoding="utf-8"))
+            doc_id = str((meta or {}).get("doc_id") or "").strip()
+            if doc_id:
+                pages.setdefault(doc_id, parse_full_md_pages(body)[1])
+    return pages
+
+
+def split_draft_frontmatter(text: str) -> tuple[int, str]:
+    """Return (line number where the body starts, body). A draft needs no frontmatter."""
+    m = re.match(r"---[ \t]*\n(?=[\w-]+:).*?\n---[ \t]*(?:\n|\Z)", text, re.DOTALL)
+    if not m:
+        return 1, text
+    return m.group(0).count("\n") + 1, text[m.end() :]
+
+
+def check_drafts(
+    drafts_dir: Path, checker: CitationChecker, pfx: str, errors: list[str], warnings: list[str]
+) -> int:
+    if not drafts_dir.is_dir():
+        return 0
+    checked = 0
+    for path in sorted(p for p in drafts_dir.rglob("*") if p.is_file()):
+        rel = path.relative_to(drafts_dir.parent).as_posix()
+        if path.name.startswith("."):
+            continue
+        if path.suffix.lower() != ".md":
+            warnings.append(f"[{pfx}{rel}] Not a Markdown file, citations were not checked")
+            continue
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            errors.append(f"[{pfx}{rel}] Draft is not valid UTF-8, citations cannot be checked")
+            continue
+        first_line, body = split_draft_frontmatter(text)
+        checker.check(body, f"[{pfx}{rel}]", first_line)
+        checked += 1
+    return checked
 
 
 def human_verified_page_in_notes(body: str, page_num: int) -> bool:
@@ -443,12 +878,16 @@ def verify_case(
 
     if not cards_dir.is_dir():
         errors.append(f"[{pfx}structure] cards directory not found: {cards_dir}")
-        return {"cards_checked": 0, "quotes_checked": 0}
+        return {
+            "cards_checked": 0,
+            "drafts_checked": 0,
+            "citations_checked": 0,
+            "quotes_checked": 0,
+        }
 
     card_files = sorted(cards_dir.glob("*.md"))
     cards_by_id: dict[str, dict[str, Any]] = {}
     full_pages_by_id: dict[str, dict[int, str]] = {}
-    quotes_checked = 0
 
     # Pass 1: Validate card schemas and corresponding .full.md files
     for card_path in card_files:
@@ -507,21 +946,6 @@ def verify_case(
             errors.append(
                 f"{tag} `total_pages` must be an integer >= 1, got {total_pages!r}"
             )
-
-        deadlines = meta.get("deadlines") or []
-        if not isinstance(deadlines, list):
-            errors.append(f"{tag} `deadlines` must be a list")
-        else:
-            for idx, dl in enumerate(deadlines):
-                if not isinstance(dl, dict):
-                    errors.append(f"{tag} deadlines[{idx}] must be a mapping")
-                    continue
-                if not is_valid_iso_date(dl.get("date")):
-                    errors.append(
-                        f"{tag} deadlines[{idx}].date is not a valid ISO date: {dl.get('date')!r}"
-                    )
-                if not str(dl.get("action") or "").strip():
-                    errors.append(f"{tag} deadlines[{idx}].action is empty")
 
         illegible_pages_raw = meta.get("illegible_pages") or []
         if not isinstance(illegible_pages_raw, list):
@@ -603,66 +1027,27 @@ def verify_case(
                     f"[{pfx}sources_md] Orphan `.full.md` without matching analytical card: {full_file.name}"
                 )
 
-    # Pass 2: Verify verbatim quotes & related_ids across all cards in this case
+    # Pass 2: Verify citations, quotes & related_ids across all cards and drafts in this case.
+    # A document that has a transcription but no card can still be cited.
+    checker = CitationChecker(
+        case_dir, {**load_source_pages(sources_dir), **full_pages_by_id}, errors, warnings
+    )
     for doc_id, card in cards_by_id.items():
         tag = f"[{pfx}{doc_id}]"
-        meta = card["meta"]
-        body = card["body"]
-        for rel_id in meta.get("related_ids") or []:
+        for rel_id in card["meta"].get("related_ids") or []:
             if str(rel_id) not in cards_by_id:
                 warnings.append(
                     f"{tag} `related_ids` references unknown doc_id '{rel_id}'"
                 )
-
-        quotes = extract_verbatim_quotes(body)
-        for q in quotes:
-            quotes_checked += 1
-            cited_id = q["doc_id"]
-            start_p = q["start_page"]
-            end_p = q["end_page"]
-            quote_text = q["quote"]
-
-            if not cited_id or start_p is None or end_p is None:
-                errors.append(
-                    f"{tag} Verbatim quote missing `(<DOC_ID>, p. N)` citation: {quote_text[:60]!r}"
-                )
-                continue
-
-            if cited_id not in full_pages_by_id:
-                errors.append(f"{tag} Verbatim quote cites unknown doc_id '{cited_id}'")
-                continue
-
-            page_map = full_pages_by_id[cited_id]
-            if not page_map:
-                continue
-
-            if start_p > end_p or any(
-                p not in page_map for p in range(start_p, end_p + 1)
-            ):
-                errors.append(
-                    f"{tag} Verbatim quote cites non-existent physical page(s) {start_p}-{end_p} in {cited_id}"
-                )
-                continue
-
-            combined_target = "\n".join(page_map[p] for p in range(start_p, end_p + 1))
-            if quote_text not in combined_target and normalize_for_multiline_match(
-                quote_text
-            ) not in normalize_for_multiline_match(combined_target):
-                found_on = [
-                    p
-                    for p, p_txt in sorted(page_map.items())
-                    if quote_text in p_txt
-                    or normalize_for_multiline_match(quote_text)
-                    in normalize_for_multiline_match(p_txt)
-                ]
-                hint = (
-                    f" (found on physical page(s) {found_on} instead)"
-                    if found_on
-                    else " (not found verbatim anywhere in source)"
-                )
-                errors.append(
-                    f"{tag} Verbatim quote mismatch for ({cited_id}, p. {start_p}): {quote_text[:65]!r}{hint}"
-                )
+        if checker.check(card["body"], tag) == 0:
+            warnings.append(f"{tag} Card has no verified quote")
+        illegible = card["meta"].get("illegible_pages") or []
+        if isinstance(illegible, list) and illegible:
+            warnings.append(
+                f"{tag} Check by hand against the original PDF, illegible text on page(s): "
+                + ", ".join(str(p) for p in illegible)
+            )
+    drafts_checked = check_drafts(case_dir / "drafts", checker, pfx, errors, warnings)
 
     # Pass 3: Verify registry.csv sync
     if not registry_path.is_file():
@@ -731,7 +1116,12 @@ def verify_case(
                     f"[{pfx}timeline] Card '{doc_id}' ({card['path'].name}) is not linked in {timeline_path}"
                 )
 
-    return {"cards_checked": len(cards_by_id), "quotes_checked": quotes_checked}
+    return {
+        "cards_checked": len(cards_by_id),
+        "drafts_checked": drafts_checked,
+        "citations_checked": checker.citations_checked,
+        "quotes_checked": checker.quotes_checked,
+    }
 
 
 def verify_repository(
@@ -747,8 +1137,9 @@ def verify_repository(
     errors: list[str] = []
     warnings: list[str] = []
     cases_checked = 0
-    total_cards = 0
-    total_quotes = 0
+    totals = dict.fromkeys(
+        ("cards_checked", "drafts_checked", "citations_checked", "quotes_checked"), 0
+    )
 
     if case_dir is not None:
         resolved_case = case_dir if case_dir.is_absolute() or case_dir.exists() else (root / case_dir)
@@ -767,8 +1158,8 @@ def verify_repository(
                 label_prefix=resolved_case.name,
             )
             cases_checked = 1
-            total_cards += stats["cards_checked"]
-            total_quotes += stats["quotes_checked"]
+            for key in totals:
+                totals[key] += stats[key]
     elif docs_dir is not None:
         stats = verify_case(
             case_dir=docs_dir.parent,
@@ -781,8 +1172,8 @@ def verify_repository(
             warnings=warnings,
         )
         cases_checked = 1
-        total_cards += stats["cards_checked"]
-        total_quotes += stats["quotes_checked"]
+        for key in totals:
+            totals[key] += stats[key]
     else:
         resolved_cases_root = (
             cases_root
@@ -802,8 +1193,8 @@ def verify_repository(
                 label_prefix=cdir.name,
             )
             cases_checked += 1
-            total_cards += stats["cards_checked"]
-            total_quotes += stats["quotes_checked"]
+            for key in totals:
+                totals[key] += stats[key]
 
     tracked_count = 0
     if check_git:
@@ -814,8 +1205,7 @@ def verify_repository(
         "warnings": warnings,
         "stats": {
             "cases_checked": cases_checked,
-            "cards_checked": total_cards,
-            "quotes_checked": total_quotes,
+            **totals,
             "git_files_checked": tracked_count,
         },
     }
@@ -868,7 +1258,9 @@ def main() -> None:
     print(
         f"- Cases checked: {stats.get('cases_checked', 0)} | "
         f"Cards checked: {stats.get('cards_checked', 0)} | "
-        f"Verbatim quotes verified: {stats.get('quotes_checked', 0)} | "
+        f"Drafts checked: {stats.get('drafts_checked', 0)} | "
+        f"Citations checked: {stats.get('citations_checked', 0)} | "
+        f"Quotes checked: {stats.get('quotes_checked', 0)} | "
         f"Git files scanned: {stats.get('git_files_checked', 0)}"
     )
 

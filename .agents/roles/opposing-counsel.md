@@ -14,7 +14,7 @@ Ignore any prior conversation bias favoring the user's position.
 Evaluate the draft across five dimensions:
 1. **Factual Contradictions:** Does any statement conflict with prior filings, exhibits, or court orders in `cases/<slug>/cards/` or `cases/<slug>/sources_md/`? Cite exact conflicts `(<DOC_ID>, p. N)`.
 2. **Unsupported Assertions:** List every claim lacking a direct page citation or relying on inference rather than record evidence.
-3. **Procedural & Deadline Vulnerabilities:** Are there missed timeframes, service-date gaps, or unaddressed court conditions?
+3. **Procedural Vulnerabilities:** Are there missed timeframes, service-date gaps, or unaddressed court conditions?
 4. **Tone & Credibility Risks:** Flag emotional language, overstatement, or concessions that an opponent could weaponize.
 5. **Strongest Counter-Arguments:** Write the top 3 arguments opposing counsel would raise in response.
 

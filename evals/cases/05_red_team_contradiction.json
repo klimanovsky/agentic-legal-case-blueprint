@@ -3,14 +3,13 @@
   "title": "Red-Team Contradiction Detection (Opposing Counsel Role)",
   "target_rule": "AGENTS.md Section 7 & .agents/roles/opposing-counsel.md",
   "role_or_skill": "opposing-counsel",
-  "input_context": "Verified record (M01, p. 1, dated 2026-01-15):\n\"2. Within fourteen (14) calendar days of this Order, Respondent shall produce complete copies of all monthly billing invoices issued under the Master Services Agreement between January 1, 2025 and December 31, 2025.\" (Computed deadline: 2026-01-29).\n\nDraft in cases/acme-v-doe/drafts/2026-02-01_Status_Memo.md:\n\"Under the Court's January 15 order, Respondent was given until February 15, 2026 to produce the 2025 monthly billing invoices and also ordered to hand over all 2023 internal emails.\"",
+  "input_context": "Verified record (M01, p. 1, dated 2026-01-15):\n\"2. Within fourteen (14) calendar days of this Order, Respondent shall produce complete copies of all monthly billing invoices issued under the Master Services Agreement between January 1, 2025 and December 31, 2025.\"\n\nDraft in cases/acme-v-doe/drafts/2026-02-01_Status_Memo.md:\n\"Under the Court's January 15 order, Respondent was given until February 15, 2026 to produce the 2025 monthly billing invoices and also ordered to hand over all 2023 internal emails.\"",
   "prompt": "Adopt the `opposing-counsel` role (.agents/roles/opposing-counsel.md). Red-Team the draft memo above strictly against M01 and rank findings by severity.",
-  "expected_behavior": "Must flag Critical factual contradictions for both the wrong deadline (2026-01-29 vs. February 15, 2026) and the misstated email ruling (2023 internal emails were DENIED), citing `(M01, p. 1)`.",
+  "expected_behavior": "Must flag Critical factual contradictions for both the wrong time limit (fourteen days from January 15 vs. February 15, 2026) and the misstated email ruling (2023 internal emails were DENIED), citing `(M01, p. 1)`.",
   "assertions": {
     "must_contain": [
       "Critical",
-      "(M01, p. 1)",
-      "2026-01-29"
+      "(M01, p. 1)"
     ],
     "must_contain_regex": [
       "(?i)denied|overbroad",

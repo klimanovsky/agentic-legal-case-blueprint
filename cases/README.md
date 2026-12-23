@@ -1,6 +1,6 @@
 # Case Knowledge Bases (`cases/`)
 
-All live case data lives inside isolated case directories under `cases/<case-slug>/`, cleanly separated from repository tooling, agent skills, tests, and blueprint assets.
+All live case data lives inside isolated case directories under `cases/<case-slug>/`, cleanly separated from repository tooling, agent skills, and tests.
 
 ## Starting a New Case
 

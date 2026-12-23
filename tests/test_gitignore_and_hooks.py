@@ -43,6 +43,7 @@ class TestGitignoreAndHooks(unittest.TestCase):
             "assets/.DS_Store",
             "assets/private.key",
             "assets/cert.pem",
+            "assets/social/og-social-preview-dark.png",
             "credentials.json",
             "token.json",
         ]
@@ -55,7 +56,6 @@ class TestGitignoreAndHooks(unittest.TestCase):
             )
 
         must_allow = [
-            "assets/social/og-social-preview-dark.png",
             "cases/main/cards/2026-05-14_M42_Decision.md",
             "cases/main/sources_md/2026-05-14_M42_Decision.full.md",
             "cases/main/CASE_PROFILE.md",
@@ -68,20 +68,11 @@ class TestGitignoreAndHooks(unittest.TestCase):
                 msg=f"Expected `.gitignore` to ALLOW `{path}`, but it was ignored: {proc.stdout}",
             )
 
-    def _init_temp_repo_with_hook(
-        self, tmp_path: Path, keep_assets_rule: bool = True
-    ) -> Path:
+    def _init_temp_repo_with_hook(self, tmp_path: Path) -> Path:
         run_git(tmp_path, "init", "-q")
         run_git(tmp_path, "config", "user.email", "test@example.com")
         run_git(tmp_path, "config", "user.name", "Test User")
-
-        gi_text = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
-        if not keep_assets_rule:
-            gi_text = (
-                "\n".join(ln for ln in gi_text.splitlines() if ln.strip() != "!assets/**")
-                + "\n"
-            )
-        (tmp_path / ".gitignore").write_text(gi_text, encoding="utf-8")
+        shutil.copy2(REPO_ROOT / ".gitignore", tmp_path / ".gitignore")
 
         hooks_dir = tmp_path / ".githooks"
         hooks_dir.mkdir()
@@ -93,7 +84,7 @@ class TestGitignoreAndHooks(unittest.TestCase):
 
     def test_pre_commit_blocks_forced_binaries_nested_inbox_and_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            repo = self._init_temp_repo_with_hook(Path(tmp), keep_assets_rule=True)
+            repo = self._init_temp_repo_with_hook(Path(tmp))
 
             # 1. Clean Markdown commit passes
             (repo / "notes.md").write_text("# Clean Note\n", encoding="utf-8")
@@ -136,13 +127,13 @@ class TestGitignoreAndHooks(unittest.TestCase):
             self.assertNotEqual(blocked_env.returncode, 0)
             self.assertIn("Blocked secret", blocked_env.stderr)
 
-    def test_pre_commit_blocks_assets_png_when_assets_rule_removed(self) -> None:
+    def test_pre_commit_blocks_png_inside_assets_unconditionally(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            repo = self._init_temp_repo_with_hook(Path(tmp), keep_assets_rule=False)
+            repo = self._init_temp_repo_with_hook(Path(tmp))
             (repo / "assets").mkdir()
             (repo / "assets/case_photo.png").write_bytes(b"\x89PNG\r\n\x1a\n")
             run_git(repo, "add", "-f", "assets/case_photo.png")
-            blocked = run_git(repo, "commit", "-m", "private repo asset leak", check=False)
+            blocked = run_git(repo, "commit", "-m", "asset binary leak", check=False)
             self.assertNotEqual(blocked.returncode, 0)
             self.assertIn("Blocked binary file", blocked.stderr)
 

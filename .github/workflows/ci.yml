@@ -39,11 +39,7 @@ jobs:
 
       - name: Verify live cases/ integrity & zero-binary Git hygiene
         run: |
-          ALLOW_FLAG=""
-          if grep -qx '!assets/\*\*' .gitignore; then
-            ALLOW_FLAG="--allow-template-assets"
-          fi
-          python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git $ALLOW_FLAG
+          python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git
           python3 .agents/skills/deadline-audit/scripts/check_deadlines.py
 
       - name: Verify sample case (stdlib fallback without PyYAML)

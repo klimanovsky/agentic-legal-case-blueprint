@@ -65,13 +65,12 @@ class TestVerifyRepo(unittest.TestCase):
             self.assertEqual(res["stats"]["cards_checked"], 2)
             self.assertEqual(res["stats"]["quotes_checked"], 6)
 
-    def test_root_repo_git_check_passes_with_template_assets(self) -> None:
+    def test_root_repo_git_check_passes_with_zero_binaries(self) -> None:
         mod = load_module()
         res = mod.verify_repository(
             root=REPO_ROOT,
             cases_root=REPO_ROOT / "cases",
             check_git=True,
-            allow_template_assets=True,
         )
         self.assertEqual(res["errors"], [])
         self.assertGreater(res["stats"]["git_files_checked"], 10)
@@ -185,7 +184,6 @@ class TestVerifyRepo(unittest.TestCase):
                 root=root,
                 cases_root=root / "cases",
                 check_git=True,
-                allow_template_assets=True,
             )
             self.assertTrue(
                 any("cases/main/cards/leaked_scan.pdf" in e for e in res["errors"]),

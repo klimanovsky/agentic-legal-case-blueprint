@@ -24,8 +24,7 @@ python3 .agents/skills/repo-audit/scripts/verify_repo.py --case-dir cases/<case-
 ### Useful Flags
 - `--case-dir <path>` — verify one portable case directory (e.g., `examples/acme-v-doe`).
 - `--cases-root <path>` — root folder containing isolated cases (default: `cases`; skips `_template`).
-- `--check-git` — verify `git ls-files` contains zero case binaries, `inbox/` files at any depth, or secrets.
-- `--allow-template-assets` — permit `assets/**` when running `--check-git` (template repository only; omit for real legal cases).
+- `--check-git` — verify `git ls-files` contains zero binaries, `inbox/` files at any depth, or secrets (zero exceptions).
 
 ### Validating the Sample Case
 ```bash

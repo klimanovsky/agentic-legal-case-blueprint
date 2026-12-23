@@ -387,9 +387,7 @@ def discover_case_dirs(cases_root: Path) -> list[Path]:
     ]
 
 
-def check_git_tracked_files(
-    root: Path, allow_template_assets: bool, errors: list[str]
-) -> int:
+def check_git_tracked_files(root: Path, errors: list[str]) -> int:
     try:
         proc = subprocess.run(
             ["git", "-C", str(root), "ls-files"],
@@ -423,13 +421,9 @@ def check_git_tracked_files(
             continue
 
         if ext_lower in FORBIDDEN_BINARY_EXTS:
-            is_allowed_template_asset = allow_template_assets and rel_posix.startswith(
-                "assets/"
+            errors.append(
+                f"[git] Forbidden binary file tracked in Git: {rel_posix}"
             )
-            if not is_allowed_template_asset:
-                errors.append(
-                    f"[git] Forbidden binary file tracked in Git: {rel_posix}"
-                )
 
     return len(tracked)
 
@@ -749,7 +743,6 @@ def verify_repository(
     registry_path: Path | None = None,
     timeline_path: Path | None = None,
     check_git: bool = False,
-    allow_template_assets: bool = False,
 ) -> dict[str, Any]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -814,7 +807,7 @@ def verify_repository(
 
     tracked_count = 0
     if check_git:
-        tracked_count = check_git_tracked_files(root, allow_template_assets, errors)
+        tracked_count = check_git_tracked_files(root, errors)
 
     return {
         "errors": errors,
@@ -852,12 +845,7 @@ def main() -> None:
     parser.add_argument(
         "--check-git",
         action="store_true",
-        help="Verify tracked Git files contain zero case binaries, inbox/ files, or secrets",
-    )
-    parser.add_argument(
-        "--allow-template-assets",
-        action="store_true",
-        help="Permit template assets/ when running --check-git (template repo only)",
+        help="Verify tracked Git files contain zero binaries, inbox/ files, or secrets",
     )
     args = parser.parse_args()
 
@@ -870,7 +858,6 @@ def main() -> None:
         registry_path=args.registry,
         timeline_path=args.timeline,
         check_git=args.check_git,
-        allow_template_assets=args.allow_template_assets,
     )
 
     stats = result["stats"]

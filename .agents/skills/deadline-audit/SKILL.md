@@ -1,9 +1,10 @@
 ---
 name: deadline-audit
 description: >
-  Deterministically parse YAML frontmatter across all analytical cards in docs/
-  to list open, upcoming, and overdue procedural deadlines and flag any cards
-  with unverified [ILLEGIBLE] pages. Zero date hallucinations.
+  Deterministically parse YAML frontmatter across all analytical cards in
+  `cases/*/cards/` (or a single `--case-dir`) to list open, upcoming, and
+  overdue procedural deadlines and flag any cards with unverified [ILLEGIBLE]
+  pages. Zero date hallucinations.
 ---
 
 # Skill: Procedural Deadline Audit (`deadline-audit`)
@@ -12,10 +13,16 @@ description: >
 Run the deterministic Python script (never manually scan dates by memory):
 
 ```bash
-python3 .agents/skills/deadline-audit/scripts/check_deadlines.py --docs-dir docs
+# Unified audit across ALL active cases under cases/*/
+python3 .agents/skills/deadline-audit/scripts/check_deadlines.py
+
+# Single-case audit
+python3 .agents/skills/deadline-audit/scripts/check_deadlines.py --case-dir cases/<case-slug>
 ```
 
 Optional flags:
+- `--case-dir <path>` — audit a single portable case directory (e.g., `examples/acme-v-doe`).
+- `--cases-root <path>` — override root folder containing case directories (default: `cases`).
 - `--include-done` — include completed deadlines in the report.
 - `--as-of YYYY-MM-DD` — evaluate overdue status against a specific reference date.
 

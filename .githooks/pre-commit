@@ -4,14 +4,14 @@ Local Git pre-commit guardrail for agentic-legal-case-blueprint.
 Enable via: git config core.hooksPath .githooks
 
 Blocks accidental commits (even after `git add -f`) of:
-  - Any file inside `inbox/`
-  - Case binaries (PDF, images, audio, Office docs), except template assets when `!assets/**` is active
+  - Any file inside `inbox/` at any depth (including `cases/<slug>/inbox/`)
+  - Case binaries (PDF, images, audio, Office docs), except template `assets/**` when `!assets/**` is active
   - Secret files (.env, *.pem, *.key, credentials.json, token.json) and OS junk (.DS_Store)
   - Files larger than 5 MB
   - Embedded private keys or API token patterns in staged text blobs
 
-Also runs `verify_repo.py` automatically whenever case records (`docs/`, `sources_md/`,
-`registry.csv`, `TIMELINE.md`) are staged.
+Also runs `verify_repo.py` automatically whenever live case records under `cases/<slug>/`
+are staged.
 """
 
 from __future__ import annotations
@@ -67,7 +67,10 @@ def template_assets_allowed(repo_root: Path) -> bool:
     gitignore = repo_root / ".gitignore"
     if not gitignore.is_file():
         return False
-    lines = [ln.strip() for ln in gitignore.read_text(encoding="utf-8", errors="ignore").splitlines()]
+    lines = [
+        ln.strip()
+        for ln in gitignore.read_text(encoding="utf-8", errors="ignore").splitlines()
+    ]
     return "!assets/**" in lines
 
 
@@ -98,17 +101,19 @@ def main() -> int:
         ext_lower = p.suffix.lower()
 
         if (
-            rel_posix.startswith(("docs/", "sources_md/"))
-            or rel_posix in ("registry.csv", "TIMELINE.md")
+            len(p.parts) >= 2
+            and p.parts[0] == "cases"
+            and not p.parts[1].startswith((".", "_"))
+            and p.parts[1] != "README.md"
         ):
             case_records_touched = True
 
-        # 1. Block inbox/
-        if rel_posix.startswith("inbox/") or rel_posix == "inbox":
+        # 1. Block inbox/ at any depth (root inbox/ or cases/<slug>/inbox/)
+        if "inbox" in p.parts:
             violations.append(f"Blocked `inbox/` file: {rel_posix}")
             continue
 
-        # 2. Block secret filenames and OS junk everywhere (even inside assets/)
+        # 2. Block secret filenames and OS junk everywhere (even inside assets/ or cases/)
         if (
             name_lower in FORBIDDEN_NAMES
             or name_lower.startswith(".env.")
@@ -117,14 +122,13 @@ def main() -> int:
             violations.append(f"Blocked secret or OS artifact: {rel_posix}")
             continue
 
-        # 3. Block case binaries outside explicitly permitted public blueprint paths
+        # 3. Block all case binaries (zero exceptions inside cases/; assets/** allowed only while in .gitignore)
         if ext_lower in FORBIDDEN_BINARY_EXTS:
-            allowed_public_pdf = rel_posix == "docs/architecture-blueprint.pdf" or (
-                rel_posix.startswith("docs/regional-context/") and ext_lower == ".pdf"
-            )
             allowed_asset = allow_assets and rel_posix.startswith("assets/")
-            if not (allowed_public_pdf or allowed_asset):
-                violations.append(f"Blocked binary file (never commit case binaries): {rel_posix}")
+            if not allowed_asset:
+                violations.append(
+                    f"Blocked binary file (never commit case binaries): {rel_posix}"
+                )
                 continue
 
         # 4. Inspect staged blob size & secret patterns
@@ -142,7 +146,9 @@ def main() -> int:
             text = blob.decode("utf-8", errors="ignore")
             for label, pattern in SECRET_CONTENT_PATTERNS:
                 if pattern.search(text):
-                    violations.append(f"Blocked potential {label} in staged file: {rel_posix}")
+                    violations.append(
+                        f"Blocked potential {label} in staged file: {rel_posix}"
+                    )
 
     if violations:
         print("[pre-commit] COMMIT BLOCKED by repository guardrails:", file=sys.stderr)
@@ -150,7 +156,7 @@ def main() -> int:
             print(f"  - {v}", file=sys.stderr)
         return 1
 
-    # 5. Automatically run deterministic repo-audit when case records change
+    # 5. Automatically run deterministic repo-audit when live case records change
     verifier = repo_root / ".agents/skills/repo-audit/scripts/verify_repo.py"
     if case_records_touched and verifier.is_file():
         cmd = [sys.executable, str(verifier), "--root", str(repo_root)]

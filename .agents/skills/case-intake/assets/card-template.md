@@ -18,7 +18,7 @@ language: ""                  # Original language ISO code: en | he | ru, etc.
 total_pages: 0
 source_file: ""               # Original PDF filename
 source_sha256: ""             # SHA-256 hash of original PDF
-full_text_md: ""              # Path to verbatim file: sources_md/<stem>.full.md
+full_text_md: ""              # Case-relative path: sources_md/<stem>.full.md
 drive_url: ""                 # Direct Google Drive link to original PDF
 illegible_pages: []           # Physical PDF page numbers containing [ILLEGIBLE]
 ---

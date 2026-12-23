@@ -24,12 +24,16 @@ def run_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedP
 
 
 class TestGitignoreAndHooks(unittest.TestCase):
-    def test_gitignore_blocks_case_binaries_and_secrets_everywhere(self) -> None:
+    def test_gitignore_blocks_case_binaries_inbox_dist_and_secrets(self) -> None:
         must_ignore = [
             "inbox/2026-05-14_M42_Decision.pdf",
-            "inbox/scan.png",
+            "cases/main/inbox/2026-05-14_M42_Decision.pdf",
+            "cases/appeal-01/inbox/scan.png",
+            "cases/main/cards/leaked.pdf",
+            "cases/main/sources_md/scan.png",
+            "docs/architecture-blueprint.pdf",
+            "dist/architecture-blueprint-en.pdf",
             "leaked.pdf",
-            "docs/2026-05-14_M42_Decision.pdf",
             "scan.png",
             "photo.heic",
             "recording.m4a",
@@ -53,11 +57,10 @@ class TestGitignoreAndHooks(unittest.TestCase):
 
         must_allow = [
             "assets/social/og-social-preview-dark.png",
-            "assets/slides/deck.pdf",
-            "docs/architecture-blueprint.pdf",
-            "docs/regional-context/sample.pdf",
-            "docs/2026-05-14_M42_Decision.md",
-            "sources_md/2026-05-14_M42_Decision.full.md",
+            "presentations/fonts/NotoSans-Regular.woff2",
+            "cases/main/cards/2026-05-14_M42_Decision.md",
+            "cases/main/sources_md/2026-05-14_M42_Decision.full.md",
+            "cases/main/CASE_PROFILE.md",
         ]
         for path in must_allow:
             proc = run_git(REPO_ROOT, "check-ignore", path, check=False)
@@ -67,14 +70,19 @@ class TestGitignoreAndHooks(unittest.TestCase):
                 msg=f"Expected `.gitignore` to ALLOW `{path}`, but it was ignored: {proc.stdout}",
             )
 
-    def _init_temp_repo_with_hook(self, tmp_path: Path, keep_assets_rule: bool = True) -> Path:
+    def _init_temp_repo_with_hook(
+        self, tmp_path: Path, keep_assets_rule: bool = True
+    ) -> Path:
         run_git(tmp_path, "init", "-q")
         run_git(tmp_path, "config", "user.email", "test@example.com")
         run_git(tmp_path, "config", "user.name", "Test User")
 
         gi_text = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
         if not keep_assets_rule:
-            gi_text = "\n".join(ln for ln in gi_text.splitlines() if ln.strip() != "!assets/**") + "\n"
+            gi_text = (
+                "\n".join(ln for ln in gi_text.splitlines() if ln.strip() != "!assets/**")
+                + "\n"
+            )
         (tmp_path / ".gitignore").write_text(gi_text, encoding="utf-8")
 
         hooks_dir = tmp_path / ".githooks"
@@ -85,7 +93,7 @@ class TestGitignoreAndHooks(unittest.TestCase):
         run_git(tmp_path, "config", "core.hooksPath", ".githooks")
         return tmp_path
 
-    def test_pre_commit_blocks_forced_binaries_inbox_and_secrets(self) -> None:
+    def test_pre_commit_blocks_forced_binaries_nested_inbox_and_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = self._init_temp_repo_with_hook(Path(tmp), keep_assets_rule=True)
 
@@ -95,22 +103,23 @@ class TestGitignoreAndHooks(unittest.TestCase):
             ok = run_git(repo, "commit", "-m", "clean markdown", check=False)
             self.assertEqual(ok.returncode, 0, msg=ok.stderr)
 
-            # 2. Forced inbox/ file is blocked
-            (repo / "inbox").mkdir()
-            (repo / "inbox/raw.pdf").write_bytes(b"%PDF-1.4\n")
-            run_git(repo, "add", "-f", "inbox/raw.pdf")
+            # 2. Forced nested cases/<slug>/inbox/ file is blocked
+            (repo / "cases/main/inbox").mkdir(parents=True)
+            (repo / "cases/main/inbox/raw.pdf").write_bytes(b"%PDF-1.4\n")
+            run_git(repo, "add", "-f", "cases/main/inbox/raw.pdf")
             blocked_inbox = run_git(repo, "commit", "-m", "leak inbox", check=False)
             self.assertNotEqual(blocked_inbox.returncode, 0)
             self.assertIn("inbox/", blocked_inbox.stderr)
-            run_git(repo, "reset", "-q", "HEAD", "--", "inbox/raw.pdf")
+            run_git(repo, "reset", "-q", "HEAD", "--", "cases/main/inbox/raw.pdf")
 
-            # 3. Forced root PNG binary is blocked
-            (repo / "evidence.png").write_bytes(b"\x89PNG\r\n\x1a\n")
-            run_git(repo, "add", "-f", "evidence.png")
-            blocked_png = run_git(repo, "commit", "-m", "leak png", check=False)
-            self.assertNotEqual(blocked_png.returncode, 0)
-            self.assertIn("Blocked binary file", blocked_png.stderr)
-            run_git(repo, "reset", "-q", "HEAD", "--", "evidence.png")
+            # 3. Forced case PDF inside cases/<slug>/cards/ is blocked
+            (repo / "cases/main/cards").mkdir(parents=True)
+            (repo / "cases/main/cards/order.pdf").write_bytes(b"%PDF-1.4\n")
+            run_git(repo, "add", "-f", "cases/main/cards/order.pdf")
+            blocked_pdf = run_git(repo, "commit", "-m", "leak case pdf", check=False)
+            self.assertNotEqual(blocked_pdf.returncode, 0)
+            self.assertIn("Blocked binary file", blocked_pdf.stderr)
+            run_git(repo, "reset", "-q", "HEAD", "--", "cases/main/cards/order.pdf")
 
             # 4. Secret content (private key marker) inside a markdown file is blocked
             fake_key = "-----BEGIN RSA " + "PRIVATE KEY-----\nMIIE...\n"

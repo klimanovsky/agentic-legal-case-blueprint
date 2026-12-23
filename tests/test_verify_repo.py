@@ -12,6 +12,7 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / ".agents/skills/repo-audit/scripts/verify_repo.py"
+SAMPLE_CASE_SRC = REPO_ROOT / "examples/acme-v-doe"
 
 
 def load_module():
@@ -22,64 +23,53 @@ def load_module():
     return module
 
 
-def copy_sample_case(dest: Path) -> dict[str, Path]:
-    shutil.copytree(REPO_ROOT / "examples/docs", dest / "docs")
-    shutil.copytree(REPO_ROOT / "examples/sources_md", dest / "sources_md")
-    # Adjust example paths inside the isolated temp root so they point to local sources_md/
-    card = dest / "docs/2026-01-15_M01_Sample_Discovery_Order.md"
-    card.write_text(
-        card.read_text(encoding="utf-8").replace("examples/sources_md/", "sources_md/"),
-        encoding="utf-8",
-    )
-    reg = dest / "registry.csv"
-    reg.write_text(
-        (REPO_ROOT / "examples/registry.csv")
-        .read_text(encoding="utf-8")
-        .replace("examples/docs/", "docs/")
-        .replace("examples/sources_md/", "sources_md/"),
-        encoding="utf-8",
-    )
-    timeline = dest / "TIMELINE.md"
-    shutil.copy2(REPO_ROOT / "examples/TIMELINE.md", timeline)
+def copy_sample_case(dest_case_dir: Path) -> dict[str, Path]:
+    shutil.copytree(SAMPLE_CASE_SRC, dest_case_dir)
     return {
-        "root": dest,
-        "docs": dest / "docs",
-        "sources": dest / "sources_md",
-        "registry": reg,
-        "timeline": timeline,
-        "card": card,
-        "full": dest / "sources_md/2026-01-15_M01_Sample_Discovery_Order.full.md",
+        "case": dest_case_dir,
+        "cards": dest_case_dir / "cards",
+        "sources": dest_case_dir / "sources_md",
+        "registry": dest_case_dir / "registry.csv",
+        "timeline": dest_case_dir / "TIMELINE.md",
+        "card": dest_case_dir / "cards/2026-01-15_M01_Sample_Discovery_Order.md",
+        "full": dest_case_dir / "sources_md/2026-01-15_M01_Sample_Discovery_Order.full.md",
     }
 
 
 class TestVerifyRepo(unittest.TestCase):
-    def test_examples_pass_with_and_without_pyyaml(self) -> None:
+    def test_sample_case_passes_with_and_without_pyyaml(self) -> None:
         mod = load_module()
-        kwargs = {
-            "root": REPO_ROOT,
-            "docs_dir": REPO_ROOT / "examples/docs",
-            "sources_dir": REPO_ROOT / "examples/sources_md",
-            "registry_path": REPO_ROOT / "examples/registry.csv",
-            "timeline_path": REPO_ROOT / "examples/TIMELINE.md",
-        }
-        res_native = mod.verify_repository(**kwargs)
+        res_native = mod.verify_repository(root=REPO_ROOT, case_dir=SAMPLE_CASE_SRC)
         self.assertEqual(res_native["errors"], [])
+        self.assertEqual(res_native["stats"]["cases_checked"], 1)
         self.assertEqual(res_native["stats"]["cards_checked"], 1)
         self.assertEqual(res_native["stats"]["quotes_checked"], 3)
 
         with mock.patch.object(mod, "yaml", None):
-            res_fallback = mod.verify_repository(**kwargs)
+            res_fallback = mod.verify_repository(root=REPO_ROOT, case_dir=SAMPLE_CASE_SRC)
         self.assertEqual(res_fallback["errors"], [])
         self.assertEqual(res_fallback["stats"]["quotes_checked"], 3)
+
+    def test_multi_case_root_validates_all_active_cases_and_skips_template(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cases_root = root / "cases"
+            shutil.copytree(REPO_ROOT / "cases/_template", cases_root / "_template")
+            copy_sample_case(cases_root / "main-claim")
+            copy_sample_case(cases_root / "appeal-01")
+
+            res = mod.verify_repository(root=root, cases_root=cases_root)
+            self.assertEqual(res["errors"], [])
+            self.assertEqual(res["stats"]["cases_checked"], 2)
+            self.assertEqual(res["stats"]["cards_checked"], 2)
+            self.assertEqual(res["stats"]["quotes_checked"], 6)
 
     def test_root_repo_git_check_passes_with_template_assets(self) -> None:
         mod = load_module()
         res = mod.verify_repository(
             root=REPO_ROOT,
-            docs_dir=REPO_ROOT / "docs",
-            sources_dir=REPO_ROOT / "sources_md",
-            registry_path=REPO_ROOT / "registry.csv",
-            timeline_path=REPO_ROOT / "TIMELINE.md",
+            cases_root=REPO_ROOT / "cases",
             check_git=True,
             allow_template_assets=True,
         )
@@ -89,39 +79,26 @@ class TestVerifyRepo(unittest.TestCase):
     def test_detects_autocorrected_typo_in_verbatim_quote(self) -> None:
         mod = load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            paths = copy_sample_case(Path(tmp))
-            # Corrupt verbatim quote by "fixing" the source typo tweny -> twenty
+            paths = copy_sample_case(Path(tmp) / "acme")
             paths["card"].write_text(
                 paths["card"].read_text(encoding="utf-8").replace("tweny (20)", "twenty (20)"),
                 encoding="utf-8",
             )
-            res = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
+            res = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
+            self.assertTrue(
+                any("Verbatim quote mismatch" in e for e in res["errors"]), res["errors"]
             )
-            self.assertTrue(any("Verbatim quote mismatch" in e for e in res["errors"]), res["errors"])
 
     def test_detects_wrong_physical_page_citation(self) -> None:
         mod = load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            paths = copy_sample_case(Path(tmp))
-            # Cite p. 1 instead of p. 2 for the tweny quote
-            card_text = paths["card"].read_text(encoding="utf-8")
-            card_text = card_text.replace(
+            paths = copy_sample_case(Path(tmp) / "acme")
+            card_text = paths["card"].read_text(encoding="utf-8").replace(
                 '> "Any confidentiality designations shall be submitted jointly no later than tweny (20) days from the date of service of this Order."\n> — **(M01, p. 2)**',
                 '> "Any confidentiality designations shall be submitted jointly no later than tweny (20) days from the date of service of this Order."\n> — **(M01, p. 1)**',
             )
             paths["card"].write_text(card_text, encoding="utf-8")
-            res = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
-            )
+            res = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
             self.assertTrue(
                 any("found on physical page(s) [2] instead" in e for e in res["errors"]),
                 res["errors"],
@@ -130,97 +107,92 @@ class TestVerifyRepo(unittest.TestCase):
     def test_detects_missing_page_anchor(self) -> None:
         mod = load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            paths = copy_sample_case(Path(tmp))
+            paths = copy_sample_case(Path(tmp) / "acme")
             paths["full"].write_text(
                 paths["full"].read_text(encoding="utf-8").replace("<!-- page: 2 -->", ""),
                 encoding="utf-8",
             )
-            res = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
+            res = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
+            self.assertTrue(
+                any("Physical page anchors" in e for e in res["errors"]), res["errors"]
             )
-            self.assertTrue(any("Physical page anchors" in e for e in res["errors"]), res["errors"])
 
     def test_detects_unrecorded_illegible_and_accepts_human_verification_note(self) -> None:
         mod = load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            paths = copy_sample_case(Path(tmp))
-            # Remove page 2 from illegible_pages without noting human verification
+            paths = copy_sample_case(Path(tmp) / "acme")
             card_text = paths["card"].read_text(encoding="utf-8").replace(
                 "illegible_pages:\n  - 2", "illegible_pages: []"
             )
             paths["card"].write_text(card_text, encoding="utf-8")
 
-            res_fail = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
+            res_fail = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
+            self.assertTrue(
+                any("[ILLEGIBLE]" in e for e in res_fail["errors"]), res_fail["errors"]
             )
-            self.assertTrue(any("[ILLEGIBLE]" in e for e in res_fail["errors"]), res_fail["errors"])
 
-            # Now record human verification note per AGENTS.md protocol
             card_text += "\n- Verified by human on 2026-01-20 against Google Drive original (page 2): Courtroom 4B.\n"
             paths["card"].write_text(card_text, encoding="utf-8")
-            res_pass = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
-            )
+            res_pass = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
             self.assertEqual(res_pass["errors"], [])
 
     def test_detects_registry_and_timeline_desync_and_bad_date(self) -> None:
         mod = load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            paths = copy_sample_case(Path(tmp))
+            paths = copy_sample_case(Path(tmp) / "acme")
             paths["registry"].write_text(
                 "doc_id,date,type,party,status,title,card_path,full_md_path,drive_url\n",
                 encoding="utf-8",
             )
             paths["timeline"].write_text("# Empty Timeline\n", encoding="utf-8")
             paths["card"].write_text(
-                paths["card"].read_text(encoding="utf-8").replace('date: "2026-01-15"', 'date: "15/01/2026"'),
+                paths["card"]
+                .read_text(encoding="utf-8")
+                .replace('date: "2026-01-15"', 'date: "15/01/2026"'),
                 encoding="utf-8",
             )
-            res = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
-            )
+            res = mod.verify_repository(root=Path(tmp), case_dir=paths["case"])
             self.assertTrue(any("Invalid ISO date" in e for e in res["errors"]), res["errors"])
-            self.assertTrue(any("[registry]" in e for e in res["errors"]), res["errors"])
-            self.assertTrue(any("[timeline]" in e for e in res["errors"]), res["errors"])
+            self.assertTrue(any("registry]" in e for e in res["errors"]), res["errors"])
+            self.assertTrue(any("timeline]" in e for e in res["errors"]), res["errors"])
 
-    def test_detects_forbidden_binary_tracked_in_git(self) -> None:
+    def test_detects_forbidden_binary_and_nested_inbox_in_git(self) -> None:
         mod = load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            paths = copy_sample_case(Path(tmp))
-            subprocess.run(["git", "-C", str(paths["root"]), "init", "-q"], check=True)
-            leak = paths["root"] / "docs/leaked_scan.pdf"
-            leak.write_bytes(b"%PDF-1.4\n")
+            root = Path(tmp)
+            paths = copy_sample_case(root / "cases/main")
+            subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+
+            leak_pdf = paths["cards"] / "leaked_scan.pdf"
+            leak_pdf.write_bytes(b"%PDF-1.4\n")
+            nested_inbox = root / "cases/main/inbox"
+            nested_inbox.mkdir(parents=True)
+            (nested_inbox / "raw.txt").write_text("temp", encoding="utf-8")
+
             subprocess.run(
-                ["git", "-C", str(paths["root"]), "add", "-f", "docs/leaked_scan.pdf"],
+                [
+                    "git",
+                    "-C",
+                    str(root),
+                    "add",
+                    "-f",
+                    "cases/main/cards/leaked_scan.pdf",
+                    "cases/main/inbox/raw.txt",
+                ],
                 check=True,
             )
             res = mod.verify_repository(
-                root=paths["root"],
-                docs_dir=paths["docs"],
-                sources_dir=paths["sources"],
-                registry_path=paths["registry"],
-                timeline_path=paths["timeline"],
+                root=root,
+                cases_root=root / "cases",
                 check_git=True,
-                allow_template_assets=False,
+                allow_template_assets=True,
             )
             self.assertTrue(
-                any("Forbidden binary file tracked in Git: docs/leaked_scan.pdf" in e for e in res["errors"]),
+                any("cases/main/cards/leaked_scan.pdf" in e for e in res["errors"]),
+                res["errors"],
+            )
+            self.assertTrue(
+                any("cases/main/inbox/raw.txt" in e for e in res["errors"]),
                 res["errors"],
             )
 

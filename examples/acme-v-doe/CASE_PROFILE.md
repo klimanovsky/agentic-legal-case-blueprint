@@ -17,4 +17,4 @@ status: "active"
 # Case Profile — Acme Corp. v. Doe Consulting LLC
 
 ## Overview
-100% fictional commercial contract dispute used to demonstrate the **1 PDF = 2 Markdown Files** pattern and deterministic repository integrity verification.
+Fictional commercial contract dispute used to demonstrate the **1 PDF = 2 Markdown Files** pattern and deterministic repository integrity verification.

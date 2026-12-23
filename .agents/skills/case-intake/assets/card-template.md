@@ -2,10 +2,11 @@
 doc_id: ""                    # e.g., M42
 date: ""                      # Document date (YYYY-MM-DD)
 received_date: ""             # Actual receipt/service date, if it differs from `date`
-type: ""                      # decision | motion | claim | response | protocol | evidence | correspondence
+type: ""                      # decision | motion | claim | response | minutes | evidence | correspondence
 party: ""                     # court | self | opponent | expert | third_party
 status: "active"              # active | pending | fulfilled | appealed | superseded | info
 title: ""                     # Short descriptive title
+summary: ""                   # One sentence for TIMELINE.md: what happened or was decided
 related_ids: []               # Linked doc_ids, e.g., ["M41", "E03"]
 topics: []                    # Issue tags, e.g., ["discovery", "costs"]
 language: ""                  # Original language ISO code: en | he | ru, etc.

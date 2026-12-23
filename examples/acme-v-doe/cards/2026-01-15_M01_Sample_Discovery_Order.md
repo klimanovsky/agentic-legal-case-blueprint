@@ -6,14 +6,16 @@ type: "decision"
 party: "court"
 status: "active"
 title: "Order on Motion for Specific Discovery"
-related_ids: []
+summary: "Discovery granted in part: 2025 invoices due within 14 calendar days, 2023 emails denied, status conference set for 2026-02-10."
+related_ids:
+  - L02
 topics:
   - discovery
   - invoices
 language: "en"
 total_pages: 2
 source_file: "2026-01-15_M01_Sample_Discovery_Order.pdf"
-source_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+source_sha256: "d6d365d8d5486018294e567895683d8956f000f958065f1100e7dba91f96d581"
 full_text_md: "sources_md/2026-01-15_M01_Sample_Discovery_Order.full.md"
 drive_url: "https://drive.google.com/file/d/EXAMPLE_ONLY/view"
 illegible_pages:

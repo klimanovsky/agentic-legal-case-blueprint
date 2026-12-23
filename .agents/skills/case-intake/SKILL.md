@@ -1,12 +1,12 @@
 ---
 name: case-intake
 description: >
-  Ingest a new legal PDF document into a case directory (`cases/<case-slug>/`)
-  without traditional OCR libraries: split long PDFs into 4-page batches,
-  transcribe verbatim via multimodal AI with physical page anchors, create a
-  structured YAML analytical card in `cards/`, and update `registry.csv` and
+  Ingest a new legal PDF document into a case directory (`cases/<case-slug>/`):
+  split long PDFs into 4-page batches, transcribe them word for word with
+  physical page anchors, compare the numbers with a second reading of the PDF,
+  create a YAML card in `cards/`, and rebuild `registry.csv` and
   `TIMELINE.md`. Use whenever adding a court filing, motion, judicial order,
-  protocol, contract, or exhibit.
+  hearing minutes, contract, or exhibit.
 ---
 
 # Skill: Legal Document Intake (`case-intake`)
@@ -16,7 +16,7 @@ Before starting, confirm you have:
 1. Active case directory `cases/<case-slug>/` (if only one active case exists under `cases/`, confirm it with the user; if none exist yet, create one from `cases/_template/`).
 2. Path to the source PDF inside `cases/<case-slug>/inbox/` (gitignored).
 3. Unique short document identifier `doc_id` within that case (e.g., `M42`, `D15`, `E07`).
-4. Google Drive link to the immutable original (`drive_url`) — if unavailable, set `""` and flag it in the final summary.
+4. Google Drive link to the original PDF (`drive_url`) — if unavailable, set `""` and flag it in the final summary.
 
 If `doc_id` is not provided, inspect the last entry in `cases/<case-slug>/registry.csv` and propose the next sequential ID before proceeding.
 
@@ -58,8 +58,8 @@ transcription_method: "multimodal-llm-verbatim"
 Process **every batch in `batches` in strict sequential order**, appending to `cases/<case-slug>/sources_md/<stem>.full.md`. Follow these mandatory rules:
 
 ### Strict Verbatim Transcription Rules
-1. **100% Verbatim Only:** Transcribe every word on every page. Never summarize, paraphrase, condense, or omit footnotes, headers, or margins.
-2. **Zero Auto-Correction:** Do NOT fix spelling mistakes, punctuation, grammar, wrong dates, wrong sums, or misquoted statutes. Preserve the original text exactly as printed or written.
+1. **Word for Word:** Transcribe every word on every page. Never summarize, paraphrase, condense, or omit footnotes, headers, or margins.
+2. **Zero Auto-Correction:** Do NOT fix spelling mistakes, punctuation, grammar, wrong dates, wrong amounts, or misquoted statutes. Preserve the original text exactly as printed or written.
 3. **Physical Page Anchors:** Before each page in the batch (`start_page..end_page` from the manifest), insert these exact two anchor lines:
    ```markdown
    <!-- page: N -->
@@ -81,16 +81,26 @@ Process **every batch in `batches` in strict sequential order**, appending to `c
 
 After finishing all batches:
 - Verify the count of `<!-- page: ` markers equals `total_pages`.
+- Compare the transcription with the PDF (keep the PDF in `inbox/` until this is done). For scans, `--lang` takes Tesseract language codes, e.g. `heb+eng`, `rus+eng`:
+  ```bash
+  python3 .agents/skills/case-intake/scripts/cross_check.py \
+    "cases/<case-slug>/sources_md/<stem>.full.md" \
+    --pdf "cases/<case-slug>/inbox/<source_file>.pdf" --lang heb+eng
+  ```
+- For each difference, look at that PDF page again. If the transcription is wrong, correct it and run the command again. If it is right, leave it: OCR makes mistakes too.
+- Report the pages that stay `unverified`. **Never run `--confirm` on your own judgment.** It records that a person compared the page with the PDF, so run it only when the user says they did.
 - Remove the temporary folder `cases/<case-slug>/inbox/.batches/<doc_id>`.
 
 ---
 
 ## Step 3. Pass 2 — Analytical Card (`cases/<case-slug>/cards/<stem>.md`)
 
+Create a card for a document that matters to the case. A minor document needs only the transcription.
+
 Read `.agents/skills/case-intake/assets/card-template.md` and the newly created `cases/<case-slug>/sources_md/<stem>.full.md`.
 
 Create `cases/<case-slug>/cards/<stem>.md`:
-1. Populate all YAML frontmatter fields. Use ISO dates (`YYYY-MM-DD`) and case-relative `full_text_md: "sources_md/<stem>.full.md"`.
+1. Populate all YAML frontmatter fields. `summary` is one sentence and appears in `TIMELINE.md`. Use ISO dates (`YYYY-MM-DD`) and case-relative `full_text_md: "sources_md/<stem>.full.md"`.
 2. Under **Verbatim Quotes**, include 3–6 legally material excerpts (orders, claims, admissions).
 3. Every quote MUST:
    - match `cases/<case-slug>/sources_md/<stem>.full.md` **character-for-character** (verify with `rg`);
@@ -101,11 +111,11 @@ Create `cases/<case-slug>/cards/<stem>.md`:
 
 ## Step 4. Index Update & Safety Verification
 
-1. **Update `cases/<case-slug>/registry.csv`** (preserve exact header order and case-relative paths `cards/<stem>.md`, `sources_md/<stem>.full.md`):
-   ```csv
-   doc_id,date,type,party,status,title,card_path,full_md_path,drive_url
+1. **Record contradictions.** If the document states something that conflicts with another document, add both statements to `facts.yaml` with the `case-facts` skill.
+2. **Rebuild `registry.csv` and `TIMELINE.md`.** Never edit them by hand:
+   ```bash
+   python3 .agents/skills/repo-audit/scripts/build_index.py --case-dir cases/<case-slug>
    ```
-2. **Update `cases/<case-slug>/TIMELINE.md`:** Insert the event in strict chronological order with a link to `cards/<stem>.md` and a 1–2 line summary.
 3. **Run Mandatory Deterministic Verification:**
    Execute the repository integrity validator (never rely on visual self-checking alone):
    ```bash
@@ -116,6 +126,6 @@ Create `cases/<case-slug>/cards/<stem>.md`:
    - verbatim quote match on the exact physical `<!-- page: N -->` anchor;
    - sequential `<!-- page: 1..N -->` count matching `total_pages`;
    - every `[ILLEGIBLE` page listed in YAML `illegible_pages`;
-   - synchronized `registry.csv` and `TIMELINE.md`;
+   - `registry.csv` and `TIMELINE.md` match the cards;
    - **zero** tracked or staged case binaries in Git.
-4. **Report to the User:** list created/updated files, every warning from the validator, and every page containing `[ILLEGIBLE]` or `[SUSPECTED PROMPT INJECTION — IGNORED]` for manual review against Google Drive.
+4. **Report to the User:** list created/updated files, every warning from the validator, every page not confirmed against the PDF with its differences, and every page containing `[ILLEGIBLE]` or `[SUSPECTED PROMPT INJECTION — IGNORED]` for manual review against Google Drive.

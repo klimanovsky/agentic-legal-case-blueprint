@@ -3,7 +3,7 @@ name: case-intake
 description: >
   Ingest a new legal PDF document into a case directory (`cases/<case-slug>/`):
   split long PDFs into 4-page batches, transcribe them word for word with
-  physical page anchors, compare the numbers with a second reading of the PDF,
+  physical page anchors, compare the numbers with a second reading of the PDF (no OCR programs),
   create a YAML card in `cards/`, and rebuild `registry.csv` and
   `TIMELINE.md`. Use whenever adding a court filing, motion, judicial order,
   hearing minutes, contract, or exhibit.
@@ -24,12 +24,7 @@ Files on Drive keep whatever name they have. **Never rename, move, or change any
 
 ## Step 0. Name the Document
 1. **Get a local copy** in `cases/<case-slug>/inbox/`. If a download from Drive fails or is incomplete, ask the user for a copy instead of working from extracted text.
-2. **Check for a duplicate.** The same document downloaded twice can have two different names. Compute the hash and search for it:
-   ```bash
-   shasum -a 256 "cases/<case-slug>/inbox/<file>.pdf"
-   rg -l "<sha256>" cases/<case-slug>/sources_md/
-   ```
-   If it is found, tell the user which document it is and skip the file.
+2. **Check for a duplicate.** The same document downloaded twice can have two different names. Compute the SHA-256 of the file and search for it in `cases/<case-slug>/sources_md/`. If it is found, tell the user which document it is and skip the file.
 3. **Read the first and last pages** and find:
    - **Date:** the date of the document itself, such as the date of a decision or of a signature. Never take it from the file name, the file system, or the download time. Do not confuse it with the filing stamp or with a date mentioned in the text.
    - **Type:** it gives the ID prefix (see `AGENTS.md`, section 3).
@@ -51,7 +46,7 @@ python3 .agents/skills/case-intake/scripts/split_pdf.py \
 
 The script outputs a JSON manifest containing `source_file`, `stem`, `sha256`, `total_pages`, and `batches` (each with `file`, `start_page`, `end_page`).
 
-> If your current AI platform cannot read PDF batches directly as visual input, pass `--render-png` (requires `pdftoppm`) or ask the user to attach the generated batch files sequentially.
+> No OCR program is used: you read the pages yourself. If your platform cannot open the PDF batches, ask the user to attach them one by one.
 
 ---
 
@@ -98,13 +93,20 @@ Process **every batch in `batches` in strict sequential order**, appending to `c
 
 After finishing all batches:
 - Verify the count of `<!-- page: ` markers equals `total_pages`.
-- Compare the transcription with the PDF (keep the PDF in `inbox/` until this is done). For scans, `--lang` takes Tesseract language codes, e.g. `heb+eng`, `rus+eng`:
+- Compare the numbers in the transcription with the text stored in the PDF (keep the PDF in `inbox/` until this is done):
   ```bash
   python3 .agents/skills/case-intake/scripts/cross_check.py \
     "cases/<case-slug>/sources_md/<stem>.full.md" \
-    --pdf "cases/<case-slug>/inbox/<stem>.pdf" --lang heb+eng
+    --pdf "cases/<case-slug>/inbox/<stem>.pdf"
   ```
-- For each difference, look at that PDF page again. If the transcription is wrong, correct it and run the command again. If it is right, leave it: OCR makes mistakes too.
+- **Scans have no text inside.** The script lists those pages. Have them read a second time, without any OCR program:
+  1. Start a subagent with a clean context. Give it only the PDF batches with those pages and the transcription rules above. Do not show it the transcription or tell it what to expect.
+  2. It writes the pages, each after its `<!-- page: N -->` anchor, to `cases/<case-slug>/inbox/.batches/<doc_id>/second_reading.md`.
+  3. Run the command above again with `--second-reading` and that file.
+
+  If you cannot start a clean context, ask the user to do step 1 in a new session, or leave the pages `unverified`. Never write the second reading yourself after making the first, and never copy it from the transcription.
+- For each difference, look at that PDF page again. If the transcription is wrong, correct it and run the command again. Never change either reading just to make them agree.
+- A scan whose two readings agree is marked `read-twice`. The AI can make the same mistake twice, so a person still compares a page like this before relying on it.
 - Report the pages that stay `unverified`. **Never run `--confirm` on your own judgment.** It records that a person compared the page with the PDF, so run it only when the user says they did.
 - Remove the temporary folder `cases/<case-slug>/inbox/.batches/<doc_id>`.
 
@@ -120,7 +122,7 @@ Create `cases/<case-slug>/cards/<stem>.md`:
 1. Populate all YAML frontmatter fields. `summary` is one sentence and appears in `TIMELINE.md`. Use ISO dates (`YYYY-MM-DD`) and case-relative `full_text_md: "sources_md/<stem>.full.md"`.
 2. Under **Verbatim Quotes**, include 3–6 legally material excerpts (orders, claims, admissions).
 3. Every quote MUST:
-   - match `cases/<case-slug>/sources_md/<stem>.full.md` **character-for-character** (verify with `rg`);
+   - match `cases/<case-slug>/sources_md/<stem>.full.md` **character-for-character** (check it with a text search);
    - include an exact citation `(<doc_id>, p. N)` (or `(<doc_id>, pp. N-N+1)` across page breaks).
 4. For foreign-language documents, you may add a clearly labeled *Working Translation* block beneath the verbatim quote without altering the original quote.
 

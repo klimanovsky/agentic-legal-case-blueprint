@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Split a PDF into fixed-size batches (default: 4 pages) and compute SHA-256
-for the `case-intake` skill. Zero OCR library dependencies.
+for the `case-intake` skill. No OCR.
 
 Requirements:
     pip install pypdf
@@ -10,7 +10,6 @@ Requirements:
 import argparse
 import hashlib
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -27,7 +26,6 @@ def split_pdf(
     pdf_path: Path,
     out_dir: Path,
     batch_size: int,
-    render_png: bool = False,
 ) -> dict:
     if not pdf_path.is_file():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
@@ -74,17 +72,6 @@ def split_pdf(
             "page_count": end_page - start_page + 1,
         }
 
-        if render_png:
-            png_prefix = out_dir / f"{stem}_p{start_page:03d}-{end_page:03d}_img"
-            subprocess.run(
-                ["pdftoppm", "-png", "-r", "200", str(batch_path), str(png_prefix)],
-                check=True,
-                capture_output=True,
-            )
-            entry["png_files"] = sorted(
-                str(p) for p in out_dir.glob(f"{png_prefix.name}-*.png")
-            )
-
         batches.append(entry)
 
     return {
@@ -108,15 +95,10 @@ def main() -> None:
     parser.add_argument(
         "--out-dir", type=Path, required=True, help="Output directory for temporary batches"
     )
-    parser.add_argument(
-        "--render-png",
-        action="store_true",
-        help="Also render pages to 200 DPI PNG images via pdftoppm",
-    )
     args = parser.parse_args()
 
     try:
-        manifest = split_pdf(args.pdf, args.out_dir, args.batch_size, args.render_png)
+        manifest = split_pdf(args.pdf, args.out_dir, args.batch_size)
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
     except Exception as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)

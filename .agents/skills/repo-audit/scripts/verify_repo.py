@@ -45,7 +45,6 @@ except ImportError:
 REQUIRED_CARD_KEYS = {
     "doc_id",
     "date",
-    "received_date",
     "type",
     "party",
     "status",
@@ -73,7 +72,7 @@ ALLOWED_TYPES = {
 }
 
 ALLOWED_PARTIES = {"court", "self", "opponent", "expert", "third_party"}
-ALLOWED_STATUSES = {"active", "pending", "fulfilled", "appealed", "superseded", "info"}
+ALLOWED_STATUSES = {"active", "appealed", "superseded", "info"}
 REGISTRY_HEADER = [
     "doc_id",
     "date",
@@ -114,8 +113,9 @@ FORBIDDEN_SECRET_NAMES = {
 FORBIDDEN_SECRET_EXTS = {".pem", ".key"}
 
 FACT_STATUSES = {"open", "disputed", "admitted", "decided"}
-PAGE_CHECK_STATUSES = {"unverified", "cross-checked", "human-verified"}
-CONFIRMED_STATUSES = PAGE_CHECK_STATUSES - {"unverified"}
+PAGE_CHECK_STATUSES = {"unverified", "read-twice", "cross-checked", "human-verified"}
+# `read-twice` is two AI readings of a scan: enough to file it, not enough to cite it in a draft.
+CONFIRMED_STATUSES = {"cross-checked", "human-verified"}
 EMPTY_FILE_SHA256 = hashlib.sha256(b"").hexdigest()
 
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -933,7 +933,7 @@ def verify_transcription_checks(
         open_pages = [
             n
             for n in parse_full_md_pages(body)[0]
-            if pages.get(n, {}).get("status") not in CONFIRMED_STATUSES
+            if pages.get(n, {}).get("status", "unverified") == "unverified"
         ]
         if open_pages:
             warnings.append(
@@ -1273,13 +1273,6 @@ def verify_case(
 
         if not is_valid_iso_date(meta.get("date")):
             errors.append(f"{tag} Invalid ISO date in `date`: {meta.get('date')!r}")
-        if meta.get("received_date") not in ("", None) and not is_valid_iso_date(
-            meta.get("received_date")
-        ):
-            errors.append(
-                f"{tag} Invalid ISO date in `received_date`: {meta.get('received_date')!r}"
-            )
-
         if str(meta.get("type") or "") not in ALLOWED_TYPES:
             errors.append(
                 f"{tag} Invalid `type`: {meta.get('type')!r} (allowed: {sorted(ALLOWED_TYPES)})"

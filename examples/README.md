@@ -4,7 +4,7 @@
 
 * `CASE_PROFILE.md` — Case profile (docket number, court, parties, Google Drive root).
 * `sources_md/2026-01-15_M01_Sample_Discovery_Order.full.md` — Verbatim transcription with physical page anchors (`<!-- page: N -->`), `[Stamp: ...]`, `[Seal: ...]`, `[ILLEGIBLE]` marker, and a preserved original typo (`tweny` instead of `twenty`).
-* `cards/2026-01-15_M01_Sample_Discovery_Order.md` — Analytical YAML card with verified quotes and page citations.
+* `cards/2026-01-15_M01_Sample_Discovery_Order.md` — Analytical YAML card with page citations and quotes checked against the transcription.
 * `sources_md/` and `cards/` for `L02` — The letter claims a longer period than the order gives.
 * `facts.yaml` — Records both statements and the contradiction between them.
 * `events.yaml` — An event without a document.

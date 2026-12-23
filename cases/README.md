@@ -11,7 +11,7 @@ cp -r cases/_template cases/2026-main-claim
 mkdir -p cases/2026-main-claim/inbox
 ```
 
-Then fill in `cases/2026-main-claim/CASE_PROFILE.md` with the case number, court, parties, counsel contacts, and root Google Drive folder link.
+Then fill in `cases/2026-main-claim/CASE_PROFILE.md` with the case number, court, parties, lawyers' contacts, and root Google Drive folder link.
 
 ## Directory Layout per Case
 
@@ -25,7 +25,7 @@ cases/<case-slug>/
 ├── inbox/            # Temporary local staging for raw PDFs & batches (gitignored!)
 ├── cards/            # Analytical YAML case cards (`<stem>.md`)
 ├── sources_md/       # Transcriptions (`<stem>.full.md`) & PDF cross-check results (`<stem>.check.json`)
-└── drafts/           # Version-controlled motions, outlines & working memos
+└── drafts/           # Version-controlled notes, chronologies & questions for your lawyer
 ```
 
 > [!IMPORTANT]

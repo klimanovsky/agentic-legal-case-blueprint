@@ -1,5 +1,5 @@
 # Events without a document, such as a call or a meeting. They appear in TIMELINE.md.
 events:
   - date: "2026-02-06"
-    title: "Call with counsel"
+    title: "Call with my lawyer"
     note: "Agreed to answer the letter of February 5 (L02, p. 1)"

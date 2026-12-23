@@ -1,7 +1,6 @@
 ---
 doc_id: "L02"
 date: "2026-02-05"
-received_date: "2026-02-05"
 type: "correspondence"
 party: "opponent"
 status: "active"
@@ -23,7 +22,7 @@ illegible_pages: []
 
 # L02 — Letter on Production of 2025 Invoices (2026-02-05)
 
-## Executive Summary
+## Summary
 Respondent's counsel refuses to produce the 2025 invoices for now, claiming that the Order gave 60 days (L02, p. 1). The Order gives 14 days (M01, p. 1).
 
 ## Key Facts & Rulings

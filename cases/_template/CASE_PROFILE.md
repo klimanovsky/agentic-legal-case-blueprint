@@ -7,9 +7,9 @@ jurisdiction: ""              # Country / state / procedural ruleset
 parties:
   self: ""                    # Applicant / Plaintiff / Respondent name
   opponent: ""                # Opposing party name
-counsel:
-  self: ""                    # Lead counsel name & firm
-  opponent: ""                # Opposing counsel name & firm
+lawyers:
+  self: ""                    # Your lawyer, if you have one
+  opponent: ""                # The opponent's lawyer
 drive_root_url: ""            # Root Google Drive folder containing the original PDFs
 status: "active"              # active | stayed | appeal | closed
 ---
@@ -21,8 +21,8 @@ Brief 2–4 line factual background of the proceeding, core relief sought, and c
 
 ## Key Contacts & Access
 - **Google Drive Binary Vault:** `<drive_root_url>`
-- **Primary Counsel:** `<counsel.self>`
-- **Opposing Counsel:** `<counsel.opponent>`
+- **Your Lawyer:** `<lawyers.self>`
+- **Opponent's Lawyer:** `<lawyers.opponent>`
 
 ## Procedural Notes
 - Record standing judicial orders and other procedural facts that apply to the whole case.

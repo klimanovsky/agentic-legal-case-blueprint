@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,7 +17,6 @@ sys.path.insert(0, str(SCRIPT.parent))
 import cross_check as cc  # noqa: E402
 
 HAS_PYPDF = importlib.util.find_spec("pypdf") is not None
-HAS_OCR = bool(shutil.which("pdftoppm") and shutil.which("tesseract"))
 
 PAGE_1 = [
     "Case No. CV-2026-0001",
@@ -66,26 +64,22 @@ def make_pdf(pages: list[list[str]], scan: bool = False) -> bytes:
 
 class NumberTests(unittest.TestCase):
     def test_numbers_are_compared_as_digit_groups(self) -> None:
-        self.assertEqual(cc.compare_page("due 3.2.2026", ["due 3/2/2026"]), [])
-        self.assertEqual(cc.compare_page("\u200f14,500\u200f ש\"ח", ["14,500"]), [])
+        self.assertEqual(cc.compare_page("due 3.2.2026", "due 3/2/2026"), [])
+        self.assertEqual(cc.compare_page("\u200f14,500\u200f ש\"ח", "14,500"), [])
         self.assertEqual(
-            cc.compare_page("due 3.2.2025", ["due 3.2.2026"]),
-            ["only in the transcription: 3.2.2025", "only in the PDF reading: 3.2.2026"],
+            cc.compare_page("due 3.2.2025", "due 3.2.2026"),
+            ["only in the transcription: 3.2.2025", "only in the second reading: 3.2.2026"],
         )
 
     def test_repeated_number_must_appear_as_often(self) -> None:
-        self.assertEqual(cc.compare_page("5", ["5 and 5"]), ["only in the PDF reading: 5"])
-
-    def test_number_seen_by_one_ocr_reading_is_confirmed(self) -> None:
-        self.assertEqual(cc.compare_page("14 days", ["l4 days", "14 days"]), [])
-        self.assertEqual(cc.compare_page("days", ["14 days", "days"]), [])
+        self.assertEqual(cc.compare_page("5", "5 and 5"), ["only in the second reading: 5"])
 
     def test_skipped_passage_is_reported(self) -> None:
-        result = cc.compare_page("one two three", ["word " * 30])
+        result = cc.compare_page("one two three", "word " * 30)
         self.assertIn("text may be missing", result[0])
 
     def test_poor_reading_is_named_as_such(self) -> None:
-        result = cc.compare_page("11 22 33 44", ["1 2 3 4"])
+        result = cc.compare_page("11 22 33 44", "1 2 3 4")
         self.assertEqual(len(result), 1)
         self.assertIn("too poor to compare", result[0])
 
@@ -122,8 +116,8 @@ class CrossCheckTests(unittest.TestCase):
             capture_output=True, text=True, encoding="utf-8",
         )
 
-    def pages(self) -> list[dict]:
-        proc = self.run_script("--pdf", str(self.pdf))
+    def pages(self, *args: str) -> list[dict]:
+        proc = self.run_script("--pdf", str(self.pdf), *args)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads((self.dir / "doc.check.json").read_text(encoding="utf-8"))["pages"]
 
@@ -141,16 +135,56 @@ class CrossCheckTests(unittest.TestCase):
         self.assertEqual(first["status"], "unverified")
         self.assertEqual(
             first["differences"],
-            ["only in the transcription: 11,500", "only in the PDF reading: 14,500"],
+            ["only in the transcription: 11,500", "only in the second reading: 14,500"],
         )
 
-    @unittest.skipUnless(HAS_OCR, "tesseract and pdftoppm are not installed")
-    def test_scan_is_read_with_ocr(self) -> None:
-        self.write([PAGE_1], scan=True)
+    def second_reading(self, *pages: tuple[int, list[str]]) -> Path:
+        path = self.dir / "second_reading.md"
+        path.write_text(
+            "".join(f"<!-- page: {n} -->\n" + "\n".join(ls) + "\n---\n" for n, ls in pages),
+            encoding="utf-8",
+        )
+        return path
+
+    def test_scan_needs_a_second_reading(self) -> None:
+        self.write([PAGE_1, PAGE_1], scan=True)
         first = self.pages()[0]
-        self.assertEqual((first["status"], first["method"]), ("cross-checked", "ocr"), first)
+        self.assertEqual((first["status"], first["method"]), ("unverified", "none"))
+
+        second = str(self.second_reading((1, PAGE_1)))
+        first, other = self.pages("--second-reading", second)
+        self.assertEqual((first["status"], first["method"]), ("read-twice", "second-reading"))
+        self.assertEqual(other["status"], "unverified")
+        self.assertEqual(self.pages()[0]["status"], "read-twice")  # kept on a later run
+
         self.edit("14,500", "11,500")
-        self.assertIn("only in the transcription: 11,500", self.pages()[0]["differences"])
+        first = self.pages("--second-reading", second)[0]
+        self.assertEqual(first["status"], "unverified")
+        self.assertIn("only in the transcription: 11,500", first["differences"])
+
+    def test_text_in_the_pdf_wins_over_a_second_reading(self) -> None:
+        self.write([PAGE_1])
+        self.edit("14,500", "11,500")
+        wrong = [ln.replace("14,500", "11,500") for ln in PAGE_1]
+        first = self.pages("--second-reading", str(self.second_reading((1, wrong))))[0]
+        self.assertEqual((first["status"], first["method"]), ("unverified", "text-layer"))
+
+    def test_unusable_second_reading_is_refused(self) -> None:
+        self.write([PAGE_1], scan=True)
+        copy = self.dir / "copy.md"
+        copy.write_bytes(self.md.read_bytes())
+        for path in (self.md, copy, self.second_reading((2, PAGE_1)), self.second_reading()):
+            with self.subTest(path=path.name):
+                proc = self.run_script("--pdf", str(self.pdf), "--second-reading", str(path))
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+
+    def test_draft_citing_a_page_read_only_by_ai_needs_a_person(self) -> None:
+        self.write([PAGE_1], scan=True)
+        self.pages("--second-reading", str(self.second_reading((1, PAGE_1))))
+        warnings: list[str] = []
+        cc.vr.verify_transcription_checks(self.dir, "", [], warnings)
+        self.assertEqual(warnings, [])
+        self.assertEqual(cc.vr.load_confirmed_pages(self.dir), {"M42": set()})
 
     def test_other_pdf_is_refused(self) -> None:
         self.write()

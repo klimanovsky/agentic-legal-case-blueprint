@@ -117,7 +117,7 @@ class IndexTests(CaseTestCase):
 
     def test_changed_card_and_new_event_need_a_rebuild(self) -> None:
         (self.case / "events.yaml").write_text(
-            'events:\n  - date: "2026-01-20"\n    title: "Call with counsel"\n', encoding="utf-8"
+            'events:\n  - date: "2026-01-20"\n    title: "Call with my lawyer"\n', encoding="utf-8"
         )
         self.assert_error("[main/TIMELINE.md]")
         self.run_script(self.BUILD)

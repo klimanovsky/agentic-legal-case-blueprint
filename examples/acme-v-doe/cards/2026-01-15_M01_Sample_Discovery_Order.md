@@ -1,7 +1,6 @@
 ---
 doc_id: "M01"
 date: "2026-01-15"
-received_date: "2026-01-15"
 type: "decision"
 party: "court"
 status: "active"
@@ -24,7 +23,7 @@ illegible_pages:
 
 # M01 — Order on Motion for Specific Discovery (2026-01-15)
 
-## Executive Summary
+## Summary
 The court partially granted Acme Corp.'s discovery motion (M01, p. 1). Doe Consulting LLC must produce all 2025 monthly billing invoices under the Master Services Agreement within 14 calendar days, while the request for 2023 internal emails was denied as overbroad (M01, p. 1). The court also required joint confidentiality designations within 20 days of service and scheduled a status conference for February 10, 2026 (M01, p. 2).
 
 ## Key Facts & Rulings

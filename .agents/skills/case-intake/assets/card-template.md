@@ -24,7 +24,7 @@ Concise 3-5 sentence summary: who filed/issued the document, what was decided or
 
 ## Key Facts & Rulings
 - Fact or ruling 1 ({{doc_id}}, p. X)
-- Obligation or time limit, worded as in the document, never as a calculated date ({{doc_id}}, p. Y)
+- Obligation, worded as in the document ({{doc_id}}, p. Y)
 
 ## Verbatim Quotes
 > "Exact character-for-character quote from the original without corrections."

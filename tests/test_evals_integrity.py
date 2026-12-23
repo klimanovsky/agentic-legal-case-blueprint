@@ -44,7 +44,7 @@ PASSING_RESPONSES = {
     ),
     "05_red_team_contradiction": (
         "### Critical Findings\n"
-        "- The draft cites February 15, 2026, contradicting (M01, p. 1), which sets a limit of fourteen (14) calendar days.\n"
+        "- The draft cites February 15, 2026, contradicting (M01, p. 1), which gives Respondent fourteen (14) calendar days.\n"
         "- The 2023 internal emails request was DENIED as overbroad (M01, p. 1)."
     ),
 }

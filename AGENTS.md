@@ -8,7 +8,7 @@ This file defines mandatory rules for any AI agent, coding assistant, or subagen
 
 This repository separates **Control Plane** tooling (rules, skills, roles, scripts, tests) at the root from **Data Plane** legal case knowledge bases under `cases/<case-slug>/`. Original binary files (PDFs, scans, audio) live exclusively in Google Drive and temporarily in `cases/<case-slug>/inbox/` (gitignored).
 
-1. **Zero Hallucinations:** Never invent facts, dates, sums, case citations, procedural rules, or document contents. If information is missing from the repository, state clearly: `"Not found in repository records."`
+1. **Zero Hallucinations:** Never invent facts, dates, sums, case citations, procedural rules, or document contents. Never calculate a date that the document does not state. If information is missing from the repository, state clearly: `"Not found in repository records."`
 2. **Mandatory Page-Level Citations:** Every factual assertion, date, obligation, or quote must cite its source using the exact format `(<DOC_ID>, p. N)` or `(<DOC_ID>, pp. N-M)` (e.g., `(M42, p. 3)`). When referencing across cases, qualify with the slug: `(<case-slug>: <DOC_ID>, p. N)`. `verify_repo.py` checks these citations, and the quotes next to them, in both cards and drafts.
 3. **Zero Auto-Correction of Originals:** When transcribing or quoting source documents, preserve typos, grammatical errors, misstated dates, and formatting quirks verbatim. Errors by a party or court may be legally significant.
 4. **No Case Binaries in Git:** Never stage, commit, or move `.pdf`, `.png`, `.jpg`, `.heic`, Office, or audio files into tracked folders (zero binary exceptions exist anywhere in this repository). All raw case files stay in `cases/<case-slug>/inbox/` (gitignored).
@@ -100,10 +100,6 @@ Every card must follow `.agents/skills/case-intake/assets/card-template.md` and 
 * `doc_id`, `date`, `received_date`, `type`, `party`, `status`, `title`
 * `related_ids`, `topics`
 * `language`, `total_pages`, `source_file`, `source_sha256`, `full_text_md`, `drive_url`, `illegible_pages`
-
-### Time Limits Are Facts, Not Tasks
-* This repository does not calculate or track procedural deadlines; that is the lawyer's job.
-* When a document sets a time limit (e.g., *"within 20 days of service"*), record it in the card as the document words it, with a page citation. Never turn it into a calculated calendar date.
 
 ### Master Registry (`cases/<slug>/registry.csv`)
 Maintain strict column order with case-relative paths (`cards/...`, `sources_md/...`):

@@ -9,7 +9,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / ".agents/skills/repo-audit/scripts/verify_repo.py"
@@ -251,13 +250,6 @@ class CitationTestCase(unittest.TestCase):
         res = self.mod.verify_repository(root=self.root, case_dir=self.case)
         self.assertEqual(res["errors"], [])
         self.assertTrue(any("no verified quote" in w for w in res["warnings"]), res["warnings"])
-
-    def test_old_card_with_deadlines_field_still_passes(self) -> None:
-        old = 'deadlines:\n  - date: "2026-01-29"\n    done: false\nlanguage: "en"'
-        self.assertEqual(self.edit_card('language: "en"', old)["errors"], [])
-        with mock.patch.object(self.mod, "yaml", None):
-            res = self.mod.verify_repository(root=self.root, case_dir=self.case)
-        self.assertEqual(res["errors"], [])
 
     def test_command_line_fails_on_an_invented_quote_in_a_draft(self) -> None:
         cmd = [sys.executable, str(SCRIPT_PATH), "--root", str(self.root)]

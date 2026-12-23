@@ -91,7 +91,7 @@ Read `.agents/skills/case-intake/assets/card-template.md` and the newly created 
 
 Create `cases/<case-slug>/cards/<stem>.md`:
 1. Populate all YAML frontmatter fields. Use ISO dates (`YYYY-MM-DD`) and case-relative `full_text_md: "sources_md/<stem>.full.md"`.
-2. Under **Verbatim Quotes**, include 3–6 legally material excerpts (orders, claims, admissions, time limits).
+2. Under **Verbatim Quotes**, include 3–6 legally material excerpts (orders, claims, admissions).
 3. Every quote MUST:
    - match `cases/<case-slug>/sources_md/<stem>.full.md` **character-for-character** (verify with `rg`);
    - include an exact citation `(<doc_id>, p. N)` (or `(<doc_id>, pp. N-N+1)` across page breaks).

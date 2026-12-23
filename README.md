@@ -194,7 +194,6 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 
 * **AI Provider Selection:** Never process confidential case records through consumer AI tiers that retain data for model training. Use enterprise/business tiers with **Zero Data Retention (ZDR)** agreements, API endpoints with training opted out, or fully local LLMs.
 * **Human-in-the-Loop:** Keep AI workflows read-only with respect to external systems. Never grant autonomous agents permission to email counsel, file with courts, or modify original evidence.
-* **No Deadline Tracking:** This template does not calculate or track procedural deadlines. A time limit set by a court is recorded as a fact with its page, as written in the document. Tracking it stays with your lawyer.
 
 ---
 

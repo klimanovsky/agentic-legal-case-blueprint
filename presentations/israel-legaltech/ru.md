@@ -3,7 +3,7 @@ marp: true
 theme: case-blueprint
 paginate: true
 header: "Архитектура LegalTech + AI — Бутиковая юрфирма в Израиле (1–5 юристов)"
-footer: "Соответствует заключению по этике Коллегии адвокатов Израиля AT/60/24 (обн. 18.09.2026)"
+footer: "© 2026 Leonid Klimanovsky · AT/60/24 (18.09.2026) · [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · CC BY 4.0"
 ---
 
 <!-- _class: lead -->
@@ -86,3 +86,5 @@ footer: "Соответствует заключению по этике Кол�
 2. **Подключение закрытого контура (Неделя 2):** подключение бизнес-тарифа (**Claude Team** / **ChatGPT Business**) и активация официальных MCP-коннекторов **Odcanit** (`ai.od.co.il/mcp`) и **Nevo** (`stream.nevo.co.il/mcp/nevo`).
 3. **Стандартизация 3 базовых Office Skills (Неделя 3):** оформление повторяемых шаблонов — *Резюме судебного решения*, *Справка по прецедентам на иврите* и *Анализ рисков договора* — для стабильного результата со ссылками у каждого юриста.
 4. **Регламент и договорная база (Неделя 4):** утверждение краткого протокола сверки по **AT/60/24** (чеклист проверки первоисточников) и при необходимости обновление формулировок договора с клиентом.
+
+> **Источник и лицензия:** [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · © 2026 Leonid Klimanovsky (`CC BY 4.0`). Информационный архитектурный обзор; не является юридической или этической консультацией.

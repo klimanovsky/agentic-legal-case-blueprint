@@ -3,7 +3,7 @@ marp: true
 theme: case-blueprint
 paginate: true
 header: "Agentic Legal Case Blueprint — Custom Architecture"
-footer: "Google Drive + Private GitHub + Open Agent Skills (MIT License)"
+footer: "© 2026 Leonid Klimanovsky · [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · CC BY 4.0"
 ---
 
 <!-- _class: lead -->
@@ -88,4 +88,4 @@ All operational intelligence lives as plain text inside the repository and moves
   * explicit lists of `[ILLEGIBLE]` pages needing human inspection, and
   * pre-indexed contradictions ready for legal evaluation.
 
-> **Open Blueprint:** Licensed under MIT — ready to clone as a private template and adapt to any litigation or arbitration workflow.
+> **Open Blueprint:** [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) — Code: MIT · Slides: CC BY 4.0 · © 2026 Leonid Klimanovsky. Ready to clone as a private template and adapt to any litigation or arbitration workflow.

@@ -3,7 +3,7 @@ marp: true
 theme: case-blueprint
 paginate: true
 header: "LegalTech + AI Architecture — Israeli Boutique Law Firm (1–5 Lawyers)"
-footer: "Aligned with Israel Bar Association Ethics Opinion AT/60/24 (Updated Sept 18, 2026)"
+footer: "© 2026 Leonid Klimanovsky · AT/60/24 (Sept 18, 2026) · [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · CC BY 4.0"
 ---
 
 <!-- _class: lead -->
@@ -80,3 +80,5 @@ The Israel Bar Association National Ethics Committee updated Opinion **`את/60/
 2. **Connect the Closed Contour (Week 2):** Provision a business AI tier (**Claude Team** / **ChatGPT Business**) and activate official MCP connectors for **Odcanit** (`ai.od.co.il/mcp`) and **Nevo** (`stream.nevo.co.il/mcp/nevo`).
 3. **Standardize 3 Core Office Skills (Week 3):** Encode repeatable templates—*Judicial Order Summary*, *Hebrew Precedent Research Brief*, and *Contract Risk Review*—so every lawyer gets consistent, citation-backed output.
 4. **Policy & Engagement Alignment (Week 4):** Adopt a concise internal verification protocol aligned with **`את/60/24`** (primary-source sign-off checklist) and update client engagement language where needed.
+
+> **Source & License:** [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · © 2026 Leonid Klimanovsky (`CC BY 4.0`). Informational architecture overview only—not formal legal or ethics advice.

@@ -20,9 +20,10 @@ description: >
    - If `ru.md` or `he.md` already exist, inspect `git diff presentations/*/en.md` to apply targeted updates.
    - If they do not exist yet, translate from the complete `en.md` master.
 
-2. **Preserve Structural Parity:**
+2. **Preserve Structural Parity & Attribution:**
    - Keep the exact same number of slides (`---` separators) and `theme: case-blueprint`.
-   - Preserve all external URLs (e.g., Odcanit MCP YouTube link) and technical paths verbatim.
+   - Preserve all external URLs (e.g., Odcanit MCP YouTube link, GitHub repository link) and technical paths verbatim.
+   - Always preserve the copyright notice (`© 2026 Leonid Klimanovsky`), clickable GitHub repository link, and `CC BY 4.0` license notice in `footer:` and on Slide 6.
    - Keep `header:` and `footer:` translated cleanly in the target language.
 
 3. **Russian (`ru.md`) Layout Rules:**

@@ -4,7 +4,7 @@ theme: case-blueprint
 class: rtl
 paginate: true
 header: "ארכיטקטורת LegalTech + AI — משרד עורכי דין בוטיק בישראל (1–5 עו\"ד)"
-footer: "בהתאם לגילוי דעת את/60/24 של ועדת האתיקה הארצית בלשכת עורכי הדין (עודכן 18.09.2026)"
+footer: "© 2026 Leonid Klimanovsky · AT/60/24 (18.09.2026) · [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · CC BY 4.0"
 ---
 
 <!-- _class: lead rtl -->
@@ -80,3 +80,5 @@ footer: "בהתאם לגילוי דעת את/60/24 של ועדת האתיקה ה
 2. **חיבור הסביבה הסגורה (שבוע 2):** הקמת מנוי עסקי (`Claude Team` / `ChatGPT Business`) והפעלת מחברי ה-`MCP` הרשמיים של **עודכנית** (`ai.od.co.il/mcp`) ו**נבו** (`stream.nevo.co.il/mcp/nevo`).
 3. **תקנון 3 מיומנויות ליבה (`Office Skills`, שבוע 3):** גיבוש תבניות חוזרות — *סיכום החלטה שיפוטית*, *מזכר מחקר פסיקה בעברית* ו*בדיקת סיכוני חוזה* — להבטחת תוצר עקבי ומגובה בהפניות.
 4. **נוהל פנימי והסכמי לקוח (שבוע 4):** אימוץ פרוטוקול אימות תמציתי בהתאם לגילוי דעת **את/60/24** (רשימת תיוג לאימות מקורות ראשוניים) ועדכון נוסחי ההתקשרות עם לקוחות לפי הצורך.
+
+> **מקור ורישיון:** [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · `© 2026 Leonid Klimanovsky` (`CC BY 4.0`). סקירה ארכיטקטונית למידע בלבד — אינה מהווה ייעוץ משפטי או אתי.

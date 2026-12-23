@@ -219,4 +219,8 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 
 ## License
 
-This project is licensed under the **MIT License** — see the [`LICENSE`](LICENSE) file for details.
+This repository uses a clear dual-licensing model:
+
+* **Code, scripts, skills, roles, tests & templates:** **MIT License** — see [`LICENSE`](LICENSE).
+* **Presentations & visual assets (`presentations/`, `assets/`):** **Creative Commons Attribution 4.0 International (CC BY 4.0)** — © 2026 Leonid Klimanovsky — see [`presentations/LICENSE.md`](presentations/LICENSE.md). You may freely share and adapt the decks (including inside law firms) with attribution and a link back to this repository.
+* **Bundled fonts (`presentations/fonts/`):** **SIL Open Font License 1.1** — see [`presentations/fonts/OFL.txt`](presentations/fonts/OFL.txt).

@@ -54,7 +54,7 @@ python3 .agents/skills/repo-audit/scripts/build_index.py --case-dir cases/<case-
 
 ## Comparison with the PDF
 - **Error:** the text of a page changed after it was compared with the PDF. Run `cross_check.py` again.
-- **Warning:** a transcription was never compared, a page is still `unverified`, or a draft cites such a page.
+- **Warning:** a transcription was never compared, a page is still `unverified`, or a draft cites a page that is `unverified` or `read-twice` (a scan that only the AI has read).
 
 ## Output Handling
 - Exit code `0`: all deterministic checks passed. Report the counts and repeat every warning: a warning marks text the script could not check or a page to check by hand.

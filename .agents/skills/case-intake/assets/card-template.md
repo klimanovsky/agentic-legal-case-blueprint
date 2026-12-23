@@ -1,10 +1,9 @@
 ---
 doc_id: ""                    # e.g., M42
 date: ""                      # Document date (YYYY-MM-DD)
-received_date: ""             # Actual receipt/service date, if it differs from `date`
 type: ""                      # decision | motion | claim | response | minutes | evidence | correspondence
 party: ""                     # court | self | opponent | expert | third_party
-status: "active"              # active | pending | fulfilled | appealed | superseded | info
+status: "active"              # active | appealed | superseded | info
 title: ""                     # Short descriptive title
 summary: ""                   # One sentence for TIMELINE.md: what happened or was decided
 related_ids: []               # Linked doc_ids, e.g., ["M41", "E03"]
@@ -20,7 +19,7 @@ illegible_pages: []           # Physical PDF page numbers containing [ILLEGIBLE]
 
 # {{doc_id}} — {{title}} ({{date}})
 
-## Executive Summary
+## Summary
 Concise 3-5 sentence summary: who filed/issued the document, what was decided or demanded, and how it impacts the current case posture.
 
 ## Key Facts & Rulings

@@ -2,13 +2,16 @@
 """
 Compare a transcription (`<stem>.full.md`) with a second, independent reading of the PDF.
 
-The second reading is the PDF text layer or, for a scan, OCR (`pdftoppm` + `tesseract`).
-Only numbers are compared: dates, amounts, case numbers. A page with much less text than the
-second reading is also reported, because a passage may have been skipped.
+The second reading is the text stored in the PDF. A scan has none, so an agent that has not
+seen the transcription reads the page again and passes its text with `--second-reading`. No OCR
+program is used. Only numbers are compared: dates, amounts, case numbers. A page with much less
+text than the second reading is also reported, because a passage may have been skipped.
 
 Results go to `<stem>.check.json` next to the transcription, with one status per page:
   unverified      a difference was found, or there was nothing to compare
-  cross-checked   all numbers agree in both readings
+  cross-checked   all numbers agree with the text stored in the PDF
+  read-twice      a scan: two separate AI readings agree. Weaker, because the AI can make the
+                  same mistake twice, so `verify_repo.py` warns when a draft cites such a page
   human-verified  a person compared the page with the PDF (`--confirm`)
 
 `verify_repo.py` reports a page whose text changes after its check.
@@ -22,10 +25,7 @@ import argparse
 import datetime as dt
 import json
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -38,6 +38,7 @@ NUMBER_RE = re.compile(r"\d+(?:[.,:/\-\u2010-\u2015]\d+)*")
 WORD_RE = re.compile(r"[^\W\d_]{2,}")
 MIN_SHARE_OF_WORDS = 0.6
 MAX_SHARE_UNCONFIRMED = 0.5
+TOO_POOR = "second reading is too poor to compare"
 
 
 def numbers(text: str) -> Counter:
@@ -69,74 +70,54 @@ def text_layer_of(pdf_page) -> str:
     for mode in ("plain", "layout"):
         try:
             readings.append(pdf_page.extract_text(extraction_mode=mode) or "")
-        except Exception:  # pypdf raises many types on malformed pages; OCR is the fallback
+        except Exception:  # pypdf raises many types on malformed pages
             readings.append("")
     return max(readings, key=words)
 
 
-def ocr_page(pdf: Path, page: int, lang: str) -> list[str]:
-    """Read a scan twice with different layout settings, because OCR itself misreads digits."""
-    with tempfile.TemporaryDirectory() as tmp:
-        prefix = Path(tmp) / "page"
-        subprocess.run(
-            ["pdftoppm", "-r", "300", "-f", str(page), "-l", str(page), "-png", "-singlefile",
-             str(pdf), str(prefix)],
-            check=True, capture_output=True,
-        )
-        readings = []
-        for options in (["-l", lang], ["-l", "eng", "--psm", "6"]):
-            proc = subprocess.run(
-                ["tesseract", f"{prefix}.png", "stdout", *options], capture_output=True
-            )
-            if proc.returncode != 0:
-                raise RuntimeError(
-                    f"tesseract failed for '{' '.join(options)}': "
-                    + proc.stderr.decode("utf-8", errors="replace").strip()[:300]
-                )
-            readings.append(proc.stdout.decode("utf-8", errors="replace"))
-    return readings
-
-
-def compare_page(transcribed: str, readings: list[str]) -> list[str]:
-    """Differences between the transcription and the PDF readings.
-
-    A transcribed number is confirmed if any reading has it. A number missing from the
-    transcription is reported only if every reading has it.
-    """
-    ours = numbers(transcribed)
-    counts = [numbers(r) for r in readings]
-    confirmed_by = counts[0]
-    seen_by_all = counts[0]
-    for c in counts[1:]:
-        confirmed_by, seen_by_all = confirmed_by | c, seen_by_all & c
-    unconfirmed, missed = ours - confirmed_by, seen_by_all - ours
+def compare_page(transcribed: str, reading: str) -> list[str]:
+    """Differences between the transcription and a second reading of the page."""
+    ours, theirs = numbers(transcribed), numbers(reading)
+    unconfirmed, missed = ours - theirs, theirs - ours
 
     differences: list[str] = []
     if sum(unconfirmed.values()) > MAX_SHARE_UNCONFIRMED * sum(ours.values()) and (
         sum(ours.values()) >= 4
     ):
         differences.append(
-            f"PDF reading is too poor to compare: it confirms "
+            f"{TOO_POOR}: it confirms "
             f"{sum((ours - unconfirmed).values())} of {sum(ours.values())} numbers"
         )
     else:
-        our_form, their_form = shown_numbers(transcribed), shown_numbers(readings[0])
         for label, extra, form in (
-            ("only in the transcription", unconfirmed, our_form),
-            ("only in the PDF reading", missed, their_form),
+            ("only in the transcription", unconfirmed, shown_numbers(transcribed)),
+            ("only in the second reading", missed, shown_numbers(reading)),
         ):
             differences += [
                 f"{label}: {form[k]}" + (f" (x{n})" if n > 1 else "") for k, n in extra.items()
             ]
-    if words(readings[0]) >= 20 and words(transcribed) < MIN_SHARE_OF_WORDS * words(readings[0]):
+    if words(reading) >= 20 and words(transcribed) < MIN_SHARE_OF_WORDS * words(reading):
         differences.append(
             f"text may be missing: {words(transcribed)} words transcribed, "
-            f"{words(readings[0])} in the PDF reading"
+            f"{words(reading)} in the second reading"
         )
     return differences
 
 
-def cross_check(pdf: Path, full_md: Path, lang: str) -> dict:
+def read_second_reading(path: Path, full_md: Path, total_pages: int) -> dict[int, str]:
+    """Pages of a second transcription made by an agent that did not see the first one."""
+    if path.resolve() == full_md.resolve() or path.read_bytes() == full_md.read_bytes():
+        raise ValueError("The second reading is the transcription itself")
+    page_numbers, page_map = vr.parse_full_md_pages(path.read_text(encoding="utf-8"))
+    if not page_numbers:
+        raise ValueError(f"No `<!-- page: N -->` anchors in {path.name}")
+    wrong = sorted({n for n in page_numbers if page_numbers.count(n) > 1 or n > total_pages})
+    if wrong:
+        raise ValueError(f"{path.name}: repeated or non-existent page(s) {wrong}")
+    return {n: transcription_text(page_map[n]) for n in page_numbers}
+
+
+def cross_check(pdf: Path, full_md: Path, second_reading: Path | None = None) -> dict:
     from pypdf import PdfReader
 
     meta, body = vr.split_frontmatter(full_md.read_text(encoding="utf-8"))
@@ -151,28 +132,34 @@ def cross_check(pdf: Path, full_md: Path, lang: str) -> dict:
         raise ValueError(f"PDF has {len(reader.pages)} pages, transcription has {page_numbers}")
 
     old, _ = vr.read_page_checks(full_md)  # only pages whose text has not changed
-    can_ocr = bool(shutil.which("pdftoppm") and shutil.which("tesseract"))
+    second = (
+        read_second_reading(second_reading, full_md, len(reader.pages)) if second_reading else {}
+    )
     results = []
     for num in page_numbers:
         text_hash = vr.page_text_sha256(page_map[num])
-        if old.get(num, {}).get("status") == "human-verified":
+        old_status = old.get(num, {}).get("status")
+        if old_status == "human-verified" or (old_status == "read-twice" and num not in second):
             results.append(old[num])
             continue
         ours = transcription_text(page_map[num])
         text_layer = text_layer_of(reader.pages[num - 1])
-        readings, method = [text_layer], "text-layer"
+        entry = {"page": num, "status": "unverified", "method": "none", "text_sha256": text_hash}
+        differences = ["a scan without text: read this page again and use --second-reading"]
         # A scan often has a small text layer, such as an electronic filing stamp.
-        if words(text_layer) < MIN_SHARE_OF_WORDS * words(ours) or not text_layer.strip():
-            readings, method = (ocr_page(pdf, num, lang), "ocr") if can_ocr else ([], "none")
-        entry = {"page": num, "status": "unverified", "method": method, "text_sha256": text_hash}
-        if method == "none":
-            entry["differences"] = ["no text layer; install tesseract and poppler to read the scan"]
-        else:
-            entry["differences"] = compare_page(ours, readings)
-            if not entry["differences"] and not numbers(ours):
-                entry["differences"] = ["no numbers on this page to compare"]
-        if not entry["differences"]:
-            entry["status"] = "cross-checked"
+        if text_layer.strip() and words(text_layer) >= MIN_SHARE_OF_WORDS * words(ours):
+            entry["method"], differences = "text-layer", compare_page(ours, text_layer)
+        # Some PDFs store unusable text. The page is then treated as a scan.
+        usable = entry["method"] == "text-layer" and not any(
+            d.startswith(TOO_POOR) for d in differences
+        )
+        if not usable and num in second:
+            entry["method"], differences = "second-reading", compare_page(ours, second[num])
+        if entry["method"] != "none" and not differences and not numbers(ours):
+            differences = ["no numbers on this page to compare"]
+        if not differences:
+            entry["status"] = "cross-checked" if usable else "read-twice"
+        entry["differences"] = differences
         results.append(entry)
     return {"doc_id": meta.get("doc_id"), "source_sha256": sha, "pages": results}
 
@@ -203,7 +190,9 @@ def main() -> int:
     parser.add_argument("full_md", type=Path, help="sources_md/<stem>.full.md")
     parser.add_argument("--pdf", type=Path, help="Original PDF, e.g. from inbox/")
     parser.add_argument(
-        "--lang", default="eng", help="Tesseract languages for scans, e.g. heb+eng (default: eng)"
+        "--second-reading",
+        type=Path,
+        help="Scan pages transcribed again by an agent that has not seen the transcription",
     )
     parser.add_argument("--confirm", help="Pages a person has compared with the PDF, e.g. 2,5")
     parser.add_argument("--by", help="Who compared them (required with --confirm)")
@@ -217,13 +206,13 @@ def main() -> int:
                 raise ValueError("--confirm needs --by <name>")
             data = confirm(args.full_md, [int(p) for p in args.confirm.split(",")], args.by)
         elif args.pdf:
-            data = cross_check(args.pdf, args.full_md, args.lang)
+            data = cross_check(args.pdf, args.full_md, args.second_reading)
         else:
             raise ValueError("Give --pdf to compare, or --confirm to record a manual check")
     except ImportError:
         print("Missing dependency 'pypdf': pip install -r requirements.txt", file=sys.stderr)
         return 1
-    except Exception as exc:  # unreadable or encrypted PDF, failed OCR, wrong arguments
+    except Exception as exc:  # unreadable or encrypted PDF, wrong arguments
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

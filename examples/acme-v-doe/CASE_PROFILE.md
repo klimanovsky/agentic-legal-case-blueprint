@@ -7,7 +7,7 @@ jurisdiction: "Fictional Sample Jurisdiction"
 parties:
   self: "Acme Corp. (Applicant)"
   opponent: "Doe Consulting LLC (Respondent)"
-counsel:
+lawyers:
   self: "Sample Counsel LLP"
   opponent: "Opposing Counsel PC"
 drive_root_url: "https://drive.google.com/drive/folders/EXAMPLE_ONLY"

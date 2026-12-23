@@ -3,7 +3,7 @@ marp: true
 theme: case-blueprint
 paginate: true
 header: "Agentic Legal Case Blueprint — Архитектура ведения дела"
-footer: "Google Drive + Private GitHub + Open Agent Skills (MIT License)"
+footer: "© 2026 Leonid Klimanovsky · [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · CC BY 4.0"
 ---
 
 <!-- _class: lead -->
@@ -94,4 +94,4 @@ footer: "Google Drive + Private GitHub + Open Agent Skills (MIT License)"
   * явный список страниц с `[ILLEGIBLE]` для ручной проверки, и
   * заранее выявленные противоречия для правовой оценки.
 
-> **Открытый шаблон:** лицензия MIT — готов к созданию приватного репозитория и адаптации под любой судебный или арбитражный процесс.
+> **Открытый шаблон:** [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) — Код: MIT · Слайды: CC BY 4.0 · © 2026 Leonid Klimanovsky. Готов к созданию приватного репозитория для любого судебного или арбитражного процесса.

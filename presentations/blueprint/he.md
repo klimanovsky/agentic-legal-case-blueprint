@@ -4,7 +4,7 @@ theme: case-blueprint
 class: rtl
 paginate: true
 header: "Agentic Legal Case Blueprint — ארכיטקטורה לניהול תיק משפטי"
-footer: "Google Drive + Private GitHub + Open Agent Skills (רישיון MIT)"
+footer: "© 2026 Leonid Klimanovsky · [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) · CC BY 4.0"
 ---
 
 <!-- _class: lead rtl -->
@@ -87,4 +87,4 @@ footer: "Google Drive + Private GitHub + Open Agent Skills (רישיון MIT)"
   * רשימה מפורשת של עמודים מסומנים `[ILLEGIBLE]` לבדיקה ידנית, וכן
   * סתירות ממופות מראש ומוכנות להכרעה משפטית.
 
-> **תבנית פתוחה:** מופצת ברישיון `MIT` — מוכנה לשכפול כמאגר פרטי ולהתאמה לכל הליך ליטיגציה או בוררות.
+> **תבנית פתוחה:** [github.com/klimanovsky/agentic-legal-case-blueprint](https://github.com/klimanovsky/agentic-legal-case-blueprint) — קוד: `MIT` · מצגות: `CC BY 4.0` · `© 2026 Leonid Klimanovsky`. מוכנה לשכפול כמאגר פרטי ולהתאמה לכל הליך ליטיגציה או בוררות.

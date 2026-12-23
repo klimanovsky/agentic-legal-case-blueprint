@@ -46,6 +46,11 @@ footer {
   right: 90px;
 }
 
+footer a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 h1 {
   font-family: var(--font-heading);
   color: var(--color-primary);
@@ -281,5 +286,6 @@ section.rtl::after {
 section.rtl footer {
   left: 90px;
   right: var(--slide-pad-x);
+  direction: ltr;
   text-align: right;
 }

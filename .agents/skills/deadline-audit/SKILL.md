@@ -22,4 +22,5 @@ Optional flags:
 ## Output Handling
 1. Present the script's Markdown table verbatim to the user.
 2. Highlight any **OVERDUE** items or deadlines due within the next **7 days**.
-3. Remind the user to mirror all upcoming deadlines into their external calendar with dual reminders.
+3. Call out any estimated deadlines tagged `[NEEDS COUNSEL CONFIRMATION]` (relative timeframes calculated from `date` vs. `received_date`, calendar vs. court/business days, or potential court recesses must always be confirmed by counsel).
+4. Remind the user to mirror all upcoming deadlines into their external calendar with dual reminders.

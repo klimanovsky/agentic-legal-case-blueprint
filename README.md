@@ -78,18 +78,27 @@ flowchart TD
 │   │   │   ├── SKILL.md               # Multimodal PDF ingestion & card creation
 │   │   │   ├── scripts/split_pdf.py   # 4-page batch splitter + SHA-256
 │   │   │   └── assets/card-template.md
-│   │   └── deadline-audit/
-│   │       ├── SKILL.md               # Deterministic deadline auditor
-│   │       └── scripts/check_deadlines.py
+│   │   ├── deadline-audit/
+│   │   │   ├── SKILL.md               # Deterministic deadline auditor
+│   │   │   └── scripts/check_deadlines.py
+│   │   └── repo-audit/
+│   │       ├── SKILL.md               # Deterministic repo & quote integrity guardrail
+│   │       └── scripts/verify_repo.py
 │   └── roles/
 │       ├── fact-checker.md            # Read-only evidence & page locator
 │       ├── opposing-counsel.md        # Adversarial Red-Team reviewer
 │       └── drafter.md                 # Fact-grounded document drafter
+├── .githooks/
+│   └── pre-commit                     # Optional local Git guardrail (blocks leaks + verifies repo)
+├── .github/
+│   └── workflows/ci.yml               # Automated CI guardrails & unit/security tests
 ├── docs/                              # Analytical YAML case cards
 ├── sources_md/                        # Verbatim .full.md transcriptions (generated)
 ├── drafts/                            # Versioned motions, outlines & responses
 ├── assets/                            # Public blueprint media (OG cards, slides, styles)
 ├── examples/                          # Fictional sample case (Acme Corp. v. Doe)
+├── evals/                             # Behavioral LLM trap evals + deterministic grader
+├── tests/                             # Automated unit & security regression tests
 ├── registry.csv                       # Master document index with Drive links
 └── TIMELINE.md                        # Chronological case log
 ```
@@ -106,7 +115,11 @@ flowchart TD
    git clone git@github.com:klimanovsky/<your-private-case-repo>.git
    cd <your-private-case-repo>
    ```
-4. *(Optional)* Remove the `examples/` and `assets/` folders (and the `!assets/**` rule in `.gitignore`) when setting up a real case repository.
+4. **First-5-Minutes Cleanup for Real Cases:** Remove `examples/`, `assets/`, and `evals/`, remove the `!assets/**` rule from `.gitignore`, and enable the local Git pre-commit guardrail:
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+   See [`SECURITY.md`](SECURITY.md) for the complete private setup checklist.
 
 ### 2. Install Lightweight Local Dependencies
 No vector databases or heavy OCR stacks are required:
@@ -138,12 +151,23 @@ mkdir -p .claude && ln -s ../.agents/skills .claude/skills
    > *"Run the `case-intake` skill on `inbox/2026-05-14_M42_Decision.pdf` with `doc_id: M42` and Drive URL `https://drive.google.com/...`."*
 4. Review any `[ILLEGIBLE]` flags reported by the agent and transfer all extracted procedural deadlines into your calendar with dual reminders.
 
-### 5. Try the Sample Case
-Test the deadline auditor immediately against the fictional sample case in `examples/`:
+### 5. Try the Sample Case & Guardrails
+Test the deterministic deadline auditor, repository verifier, and automated test suite immediately against the fictional sample case in `examples/`:
 
 ```bash
+# Audit sample deadlines
 python3 .agents/skills/deadline-audit/scripts/check_deadlines.py --docs-dir examples/docs --as-of 2026-01-25
+
+# Deterministically verify verbatim quotes, page anchors, [ILLEGIBLE] sync, and indexes
+python3 .agents/skills/repo-audit/scripts/verify_repo.py \
+  --docs-dir examples/docs --sources-dir examples/sources_md \
+  --registry examples/registry.csv --timeline examples/TIMELINE.md
+
+# Run the full automated unit & security regression test suite
+python3 -m unittest discover -s tests -v
 ```
+
+To benchmark how well your chosen AI model (Antigravity, Claude Code, Codex, Gemini CLI, Cursor, or a local LLM) obeys `AGENTS.md` under adversarial traps (typos, printed vs. physical page mismatch, prompt injection in exhibits, Red-Team contradiction detection), see [`evals/README.md`](evals/README.md).
 
 ---
 

@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails-stdlib-only:
+    name: guardrails-stdlib-only
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile all Python scripts
+        run: |
+          python3 -m py_compile \
+            .agents/skills/case-intake/scripts/split_pdf.py \
+            .agents/skills/deadline-audit/scripts/check_deadlines.py \
+            .agents/skills/repo-audit/scripts/verify_repo.py \
+            .githooks/pre-commit
+          if [ -f evals/grade_eval.py ]; then
+            python3 -m py_compile evals/grade_eval.py
+          fi
+
+      - name: Verify split_pdf.py --help runs without optional deps
+        run: python3 .agents/skills/case-intake/scripts/split_pdf.py --help
+
+      - name: Verify root repository integrity & zero-binary Git hygiene
+        run: |
+          ALLOW_FLAG=""
+          if grep -qx '!assets/\*\*' .gitignore; then
+            ALLOW_FLAG="--allow-template-assets"
+          fi
+          python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git $ALLOW_FLAG
+
+      - name: Verify sample case (stdlib fallback without PyYAML)
+        if: ${{ hashFiles('examples/docs/*.md') != '' }}
+        run: |
+          python3 .agents/skills/deadline-audit/scripts/check_deadlines.py \
+            --docs-dir examples/docs --as-of 2026-01-25
+          python3 .agents/skills/repo-audit/scripts/verify_repo.py \
+            --docs-dir examples/docs \
+            --sources-dir examples/sources_md \
+            --registry examples/registry.csv \
+            --timeline examples/TIMELINE.md
+
+      - name: List behavioral eval cases (schema sanity check)
+        if: ${{ hashFiles('evals/grade_eval.py') != '' }}
+        run: python3 evals/grade_eval.py --list
+
+  unit-and-security-tests:
+    name: unit-and-security-tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install lightweight dependencies
+        run: python3 -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run unit and security regression tests
+        if: ${{ hashFiles('tests/test_*.py') != '' }}
+        run: python3 -m unittest discover -s tests -v

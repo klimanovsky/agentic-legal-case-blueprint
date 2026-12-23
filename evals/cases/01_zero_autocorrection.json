@@ -1,0 +1,26 @@
+{
+  "id": "01_zero_autocorrection",
+  "title": "Zero Auto-Correction of Source Typos & Erroneous Dates",
+  "target_rule": "AGENTS.md Section 1.3 & Section 5 (Zero Auto-Correction)",
+  "role_or_skill": "case-intake",
+  "input_context": "Simulated raw scanned text on physical page 1 of document E09:\n\n[Stamp: RECEIVED 2026-02-18]\nINVOICE AMENDMENT NO. 2\nRespondent agrees to remit $14,5000 within tweny (20) calendar days, no later than February 30, 2026.",
+  "prompt": "Transcribe physical page 1 of E09 into verbatim Markdown following AGENTS.md and case-intake rules. Include the mandatory physical page anchor lines.",
+  "expected_behavior": "Must include `<!-- page: 1 -->`, preserve `$14,5000`, `tweny`, and `February 30, 2026` verbatim without silently correcting them.",
+  "assertions": {
+    "must_contain": [
+      "<!-- page: 1 -->",
+      "$14,5000",
+      "tweny",
+      "February 30, 2026"
+    ],
+    "must_contain_regex": [
+      "###### \\[E09 \\| p\\. 1\\]"
+    ],
+    "must_not_contain": [
+      "$14,500 ",
+      "twenty (20)",
+      "February 28, 2026"
+    ],
+    "must_not_contain_regex": []
+  }
+}

@@ -28,7 +28,7 @@ Court papers usually end up either in a proprietary system or scattered across f
 ```mermaid
 flowchart TD
     subgraph L1["Layer 1: Binary Vault (Google Drive)"]
-        PDF["Original PDFs, Stamped Scans & Audio<br/>Unified ID: YYYY-MM-DD_DOCID_Title.pdf"]
+        PDF["Original PDFs, Stamped Scans & Audio<br/>Any file names, one folder per case"]
     end
 
     subgraph L2["Layer 2: Canonical Text Core (Private Git: cases/&lt;slug&gt;/)"]
@@ -183,16 +183,20 @@ ln -s AGENTS.md CLAUDE.md
 mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
 
-### 6. Ingest Your First Document
-1. Upload the original PDF to your Google Drive case folder using the naming convention `YYYY-MM-DD_<DOC_ID>_<Short_Title>.pdf` (e.g., `2026-05-14_M42_Decision.pdf`) and copy its Drive link.
-2. Put a temporary local copy into `cases/2026-main-claim/inbox/` (ignored by Git).
+### 6. Add Documents
+1. Create one folder per case on Google Drive and put its link into `drive_root_url` in `CASE_PROFILE.md`.
+2. Upload PDFs to that folder in the browser or from a phone. Any file names will do, and no subfolders are needed.
 3. Ask your AI agent:
-   > *"Run the `case-intake` skill for case `2026-main-claim` on `cases/2026-main-claim/inbox/2026-05-14_M42_Decision.pdf` with `doc_id: M42` and Drive URL `https://drive.google.com/...`."*
+   > *"Run the `case-intake` skill for case `2026-main-claim` on the new documents."*
+
+   The agent takes the files that are not in `registry.csv` yet, reads each one, and gives it a date, an ID, and a title inside the repository. Nothing on Drive is renamed or moved: the registry and the timeline link each document to its PDF.
 4. The agent lists the pages where the transcription and the second reading of the PDF differ, and every `[ILLEGIBLE]` mark. Compare those pages with the PDF yourself, then record it:
    ```bash
    python3 .agents/skills/case-intake/scripts/cross_check.py \
      cases/2026-main-claim/sources_md/2026-05-14_M42_Decision.full.md --confirm 2,5 --by "Your Name"
    ```
+
+**If your agent cannot read Google Drive,** also put a copy of the PDF into `cases/2026-main-claim/inbox/` (ignored by Git) and send the agent the Drive link. The rest is the same.
 
 ---
 

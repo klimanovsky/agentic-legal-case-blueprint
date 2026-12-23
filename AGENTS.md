@@ -53,7 +53,8 @@ Each legal proceeding lives in its own portable directory `cases/<case-slug>/` (
 
 * **Case Slug (`<case-slug>`):** Lowercase ASCII with hyphens (e.g., `main`, `2026-civil-claim`, `appeal-01`). Never start active slugs with `_` or `.`.
 * **File Stem Format:** `YYYY-MM-DD_<DOC_ID>_<Short_Title>` (ASCII or clean UTF-8, underscores instead of spaces).
-  * Original PDF in Drive / `cases/<slug>/inbox/`: `2026-05-14_M42_Decision.pdf`
+  * Temporary copy in `cases/<slug>/inbox/`: `2026-05-14_M42_Decision.pdf`
+  * The original on Google Drive keeps any name it has.
   * Verbatim transcription: `cases/<slug>/sources_md/2026-05-14_M42_Decision.full.md`
   * Analytical card: `cases/<slug>/cards/2026-05-14_M42_Decision.md`
 * **Document ID Prefixes (`doc_id`):**
@@ -89,6 +90,8 @@ Do not load entire directories into context when searching. Use deterministic te
 
 Whenever asked to ingest a new PDF, load and execute `.agents/skills/case-intake/SKILL.md`. Key non-negotiable rules:
 
+* **Name the document first.** Downloaded files often have meaningless names. Read the document and choose its date, `doc_id`, and title yourself. Ask only if the date or the case is unclear.
+* **Never rename or change files on Google Drive.** The original keeps its name there. `drive_url`, `source_file`, and `source_sha256` connect it to the transcription and the card.
 * **Always batch long PDFs** via `.agents/skills/case-intake/scripts/split_pdf.py --batch-size 4` to reduce skipped pages, summary drift, and misaligned page numbers.
 * **Transcribe verbatim** using multimodal vision/PDF reading in the document's **original language** (never translate inside `sources_md/*.full.md`; working translations belong inside `cards/*.md` clearly labeled as *Working Translation*).
 * **Mark non-text artifacts explicitly:** `[Letterhead: ...]`, `[Seal: ...]`, `[Stamp: ...]`, `[Signature: ...]`, `[Handwritten: ...]`, `[Crossed out: ...]`.

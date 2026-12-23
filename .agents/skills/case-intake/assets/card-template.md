@@ -11,7 +11,7 @@ related_ids: []               # Linked doc_ids, e.g., ["M41", "E03"]
 topics: []                    # Issue tags, e.g., ["discovery", "costs"]
 language: ""                  # Original language ISO code: en | he | ru, etc.
 total_pages: 0
-source_file: ""               # Original PDF filename
+source_file: ""               # File name on Google Drive, whatever it is
 source_sha256: ""             # SHA-256 hash of original PDF
 full_text_md: ""              # Case-relative path: sources_md/<stem>.full.md
 drive_url: ""                 # Direct Google Drive link to original PDF

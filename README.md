@@ -2,7 +2,7 @@
 
 A **platform-agnostic, vendor-free architecture** for organizing court filings, judicial orders, evidence, deadlines, and case strategy using **Google Drive + Private GitHub + Markdown + Open Agent Skills (`AGENTS.md` / `SKILL.md`)**.
 
-🌐 **Live Overview & PDF Downloads:** [klimanovsky.github.io/agentic-legal-case-blueprint-docs](https://klimanovsky.github.io/agentic-legal-case-blueprint-docs/)
+🌐 **Live Overview & PDF Downloads:** [agentic-legal-case-blueprint.github.io](https://agentic-legal-case-blueprint.github.io/)
 
 > [!CAUTION]
 > **DO NOT FORK THIS REPOSITORY FOR REAL CASES.**
@@ -180,14 +180,14 @@ To benchmark how well your chosen AI model (Antigravity, Claude Code, Codex, Gem
 
 ## Presentations (Auto-Built PDFs)
 
-Executive presentation decks (`EN` / `RU` / `HE` RTL) and the [live overview site](https://klimanovsky.github.io/agentic-legal-case-blueprint-docs/) live in the dedicated public docs repository ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)) so this template stays 100% clutter-free for real legal cases. Download the latest compiled PDFs directly from Releases:
+Executive presentation decks (`EN` / `RU` / `HE` RTL) and the [live overview site](https://agentic-legal-case-blueprint.github.io/) live in the dedicated public docs repository ([`agentic-legal-case-blueprint.github.io`](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io)) so this template stays 100% clutter-free for real legal cases. Download the latest compiled PDFs directly from Releases:
 
 | Deck | English | Russian | Hebrew (RTL) |
 | :--- | :--- | :--- | :--- |
-| **Architecture Blueprint** | [architecture-blueprint-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/architecture-blueprint-en.pdf) | [architecture-blueprint-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/architecture-blueprint-ru.pdf) | [architecture-blueprint-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/architecture-blueprint-he.pdf) |
-| **Israel LegalTech Boutique** | [israel-legaltech-boutique-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/israel-legaltech-boutique-en.pdf) | [israel-legaltech-boutique-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/israel-legaltech-boutique-ru.pdf) | [israel-legaltech-boutique-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/israel-legaltech-boutique-he.pdf) |
+| **Architecture Blueprint** | [architecture-blueprint-en.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/architecture-blueprint-en.pdf) | [architecture-blueprint-ru.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/architecture-blueprint-ru.pdf) | [architecture-blueprint-he.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/architecture-blueprint-he.pdf) |
+| **Israel LegalTech Boutique** | [israel-legaltech-boutique-en.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/israel-legaltech-boutique-en.pdf) | [israel-legaltech-boutique-ru.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/israel-legaltech-boutique-ru.pdf) | [israel-legaltech-boutique-he.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/israel-legaltech-boutique-he.pdf) |
 
-For editable Marp Markdown sources, design tokens, and local PDF builds, see [`klimanovsky/agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs).
+For editable Marp Markdown sources, design tokens, and local PDF builds, see [`agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io`](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io).
 
 ---
 
@@ -212,4 +212,4 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 ## License
 
 * **This template repository (code, scripts, skills, roles, tests & templates):** **MIT License** — see [`LICENSE`](LICENSE).
-* **Companion presentations, landing page & visual assets ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)):** **CC BY 4.0** (slides & visual assets) and **SIL Open Font License 1.1** (bundled Noto Sans / Noto Serif / Noto Sans Mono fonts).
+* **Companion presentations, landing page & visual assets ([`agentic-legal-case-blueprint.github.io`](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io)):** **CC BY 4.0** (slides & visual assets) and **SIL Open Font License 1.1** (bundled Noto Sans / Noto Serif / Noto Sans Mono fonts).

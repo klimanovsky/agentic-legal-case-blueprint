@@ -29,4 +29,4 @@ cases/<case-slug>/
 ```
 
 > [!IMPORTANT]
-> **Multi-case scope:** Hosting multiple `cases/<slug>/` directories inside a single private repository is designed for **related proceedings belonging to the same client/owner** (e.g., primary claim, counterclaim, appeal, enforcement). For unrelated clients with distinct privilege and access boundaries, create **one separate private repository per client** from this template.
+> **Several cases:** Keep all of your own cases (e.g., primary claim, counterclaim, appeal, enforcement) in one private repository, one folder each. If you share the repository with someone who should not see every case, put the other cases in a separate private repository.

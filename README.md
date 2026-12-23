@@ -1,6 +1,6 @@
 # Agentic Legal Case Blueprint
 
-A client-side system for organizing your own court cases. It is not a compliance framework for law firms.
+A personal system for organizing your own court cases. It is not meant for law firms.
 
 It is a **vendor-neutral architecture** for organizing court filings, judicial orders, evidence, and case strategy using **Google Drive + Private GitHub + Markdown + Open Agent Skills (`AGENTS.md` / `SKILL.md`)**.
 
@@ -17,7 +17,7 @@ It is a **vendor-neutral architecture** for organizing court filings, judicial o
 
 Court papers usually end up either in a proprietary system or scattered across folders, emails, and notes. This blueprint separates **unmodified originals**, **searchable structured text**, and **AI execution** into three decoupled layers—and cleanly isolates **repository tooling** (Control Plane) from **live case knowledge bases** under `cases/<case-slug>/` (Data Plane):
 
-1. **Google Drive (Binary Vault):** Stores the original PDFs, stamped scans, photos, and audio. Easy mobile access and easy sharing with counsel.
+1. **Google Drive (Binary Vault):** Stores the original PDFs, stamped scans, photos, and audio. Easy mobile access and easy sharing with your lawyer.
 2. **Private GitHub (Canonical Text Core — `cases/<case-slug>/`):** Stores text only: a `CASE_PROFILE.md`, transcriptions with physical page anchors, case cards, a register of contradictions (`facts.yaml`), a generated `registry.csv` and `TIMELINE.md`, and version-controlled drafts (`git diff`). The full text of your documents is therefore stored on GitHub, even though the PDFs are not. Works for one case or several related proceedings (claim, counterclaim, appeal, enforcement).
 3. **Platform-Agnostic Agent Layer (`AGENTS.md` + `.agents/`):** Encodes repeatable procedures as open-standard Agent Skills (`SKILL.md`), a deterministic Python validator (`verify_repo.py`), and context-isolated subagent roles (`fact-checker`, `opposing-counsel`, `drafter`). Switch freely between Google Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, or local LLMs without migrating your data.
 
@@ -68,7 +68,7 @@ flowchart TD
 * **Checked Citations in Cards and Drafts:** `verify_repo.py` confirms that every `(M42, p. 3)` leads to an existing document and page, and that quoted text next to it is on that page of the transcription word for word. It cannot judge a paraphrase.
 * **Register of Contradictions:** `facts.yaml` records who said what, on which page, and what it contradicts. `list_contradictions.py` prints the opponent's contradictions with page citations.
 * **Generated Indexes:** `registry.csv` and `TIMELINE.md` are built from the cards and `events.yaml`. A manual edit is reported as an error.
-* **Multi-Case Ready, Client-Isolated:** Manage one case or multiple related proceedings (`cases/main/`, `cases/appeal-01/`) side by side—while keeping unrelated clients in separate private repositories.
+* **Multi-Case Ready:** Keep one case or several of your own (`cases/main/`, `cases/appeal-01/`) side by side in one private repository.
 * **Isolated Subagent Roles:** Separate fact retrieval (`fact-checker`), red-team critique (`opposing-counsel`), and drafting (`drafter`) into clean contexts to reduce confirmation bias.
 * **Zero Case Binaries in Git:** `.gitignore`, `.githooks/pre-commit`, and `verify_repo.py --check-git` block `inbox/` (at any depth) and all case `.pdf`, image, Office, and audio files from ever entering Git history.
 
@@ -218,15 +218,15 @@ For editable Marp Markdown sources, design tokens, and local PDF builds, see [`a
 See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At minimum:
 
 * **AI Provider Selection:** Never process confidential case records through consumer AI tiers that retain data for model training. Use a service whose terms exclude training on your data, or a local LLM. **Zero Data Retention (ZDR)** is normally a separate agreement with the provider: a business plan alone does not include it.
-* **Human-in-the-Loop:** Keep AI workflows read-only with respect to external systems. Never grant autonomous agents permission to email counsel, file with courts, or modify original evidence.
+* **Human-in-the-Loop:** Keep AI workflows read-only with respect to external systems. Never grant autonomous agents permission to email your lawyer, file with courts, or modify original evidence.
 
 ---
 
 ## Legal & Ethics Disclaimer
 
 * **Not Legal Advice:** This repository and all accompanying blueprints, scripts, prompts, and templates are provided solely for informational and document-organization purposes. Nothing in this repository constitutes legal advice or creates an attorney-client relationship.
-* **Mandatory Human Verification:** AI models can misread scans, omit context, or hallucinate legal citations. You (and your legal counsel) bear sole responsibility for verifying every quote, date, calculation, and legal citation directly against original court records before relying on them or submitting them to any court.
-* **Privilege & Bar Compliance:** Before using any cloud-based AI tool with confidential legal materials, ensure compliance with applicable attorney-client privilege protections, data protection laws, and local Bar Association ethics rules regarding generative AI.
+* **Mandatory Human Verification:** AI models can misread scans, omit context, or hallucinate legal citations. You (and your lawyer) bear sole responsibility for verifying every quote, date, calculation, and legal citation directly against original court records before relying on them or submitting them to any court.
+* **Confidentiality:** Your case file contains other people's data and may contain privileged letters from your lawyer or records of closed hearings. Before sending them to a cloud AI tool, check that the law and the court's orders allow it.
 
 ---
 

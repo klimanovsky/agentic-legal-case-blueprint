@@ -2,6 +2,8 @@
 
 A **platform-agnostic, vendor-free architecture** for organizing court filings, judicial orders, evidence, deadlines, and case strategy using **Google Drive + Private GitHub + Markdown + Open Agent Skills (`AGENTS.md` / `SKILL.md`)**.
 
+🌐 **Live Overview & PDF Downloads:** [klimanovsky.github.io/agentic-legal-case-blueprint-docs](https://klimanovsky.github.io/agentic-legal-case-blueprint-docs/)
+
 > [!CAUTION]
 > **DO NOT FORK THIS REPOSITORY FOR REAL CASES.**
 > On GitHub, forks of public repositories **cannot be made private**. Pushing confidential legal records to a public fork will expose sensitive data.
@@ -178,7 +180,7 @@ To benchmark how well your chosen AI model (Antigravity, Claude Code, Codex, Gem
 
 ## Presentations (Auto-Built PDFs)
 
-Executive presentation decks (`EN` / `RU` / `HE` RTL) and the companion landing page live in the dedicated public docs repository ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)) so this template stays 100% clutter-free for real legal cases. Download the latest compiled PDFs directly from Releases:
+Executive presentation decks (`EN` / `RU` / `HE` RTL) and the [live overview site](https://klimanovsky.github.io/agentic-legal-case-blueprint-docs/) live in the dedicated public docs repository ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)) so this template stays 100% clutter-free for real legal cases. Download the latest compiled PDFs directly from Releases:
 
 | Deck | English | Russian | Hebrew (RTL) |
 | :--- | :--- | :--- | :--- |
@@ -210,4 +212,4 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 ## License
 
 * **This template repository (code, scripts, skills, roles, tests & templates):** **MIT License** — see [`LICENSE`](LICENSE).
-* **Companion presentations, landing page & visual assets ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)):** **CC BY 4.0** (slides & visual assets) and **SIL Open Font License 1.1** (bundled Noto Sans fonts).
+* **Companion presentations, landing page & visual assets ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)):** **CC BY 4.0** (slides & visual assets) and **SIL Open Font License 1.1** (bundled Noto Sans / Noto Serif / Noto Sans Mono fonts).

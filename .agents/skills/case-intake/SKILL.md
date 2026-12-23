@@ -15,10 +15,29 @@ description: >
 Before starting, confirm you have:
 1. Active case directory `cases/<case-slug>/` (if only one active case exists under `cases/`, confirm it with the user; if none exist yet, create one from `cases/_template/`).
 2. Path to the source PDF inside `cases/<case-slug>/inbox/` (gitignored).
-3. Unique short document identifier `doc_id` within that case (e.g., `M42`, `D15`, `E07`).
-4. Google Drive link to the original PDF (`drive_url`) — if unavailable, set `""` and flag it in the final summary.
+3. Google Drive link to the original PDF (`drive_url`). If the PDF is not on Drive yet, set `""`, and add the link to the transcription and the card when the user sends it.
 
-If `doc_id` is not provided, inspect the last entry in `cases/<case-slug>/registry.csv` and propose the next sequential ID before proceeding.
+The file name does not have to follow the naming convention, and the user does not have to provide a `doc_id`: Step 0 takes care of both.
+
+---
+
+## Step 0. Name the Document
+Skip this step if the file is already named `YYYY-MM-DD_<DOC_ID>_<Short_Title>.pdf`. Files downloaded from a court portal usually have a meaningless name.
+
+1. **Check for a duplicate.** The same document downloaded twice can have two different names. Compute the hash and search for it:
+   ```bash
+   shasum -a 256 "cases/<case-slug>/inbox/<downloaded_file>.pdf"
+   rg -l "<sha256>" cases/<case-slug>/sources_md/
+   ```
+   If it is found, tell the user which document it is and stop.
+2. **Read the first and last pages** and find:
+   - **Date:** the date of the document itself, such as the date of a decision or of a signature. Never take it from the file name, the file system, or the download time. Do not confuse it with the filing stamp or with a date mentioned in the text.
+   - **Type:** it gives the ID prefix (see `AGENTS.md`, section 3).
+   - **Title:** 2–5 words, with underscores instead of spaces.
+3. **Choose the number:** the next free one for that prefix in `cases/<case-slug>/registry.csv`.
+4. **Propose the name and wait for confirmation.** Show the old name, the new name, and the page where the date is written. If there is no date or several possible ones, say so and ask. For several files, show one table and ask once.
+5. **After confirmation, rename the copy in `inbox/`** with `mv -n`. Do this before Step 1: the transcription and the card take their names from this file.
+6. **Tell the user the final name for Google Drive.** If the PDF is not there yet, they upload the renamed file. If it is, they rename it on Drive: the link stays the same.
 
 ---
 

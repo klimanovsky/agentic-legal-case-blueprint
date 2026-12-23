@@ -89,6 +89,7 @@ Do not load entire directories into context when searching. Use deterministic te
 
 Whenever asked to ingest a new PDF, load and execute `.agents/skills/case-intake/SKILL.md`. Key non-negotiable rules:
 
+* **Name the document first.** Downloaded files often have meaningless names. Read the document, propose `YYYY-MM-DD_<DOC_ID>_<Short_Title>.pdf`, and rename the copy in `inbox/` only after the user confirms.
 * **Always batch long PDFs** via `.agents/skills/case-intake/scripts/split_pdf.py --batch-size 4` to reduce skipped pages, summary drift, and misaligned page numbers.
 * **Transcribe verbatim** using multimodal vision/PDF reading in the document's **original language** (never translate inside `sources_md/*.full.md`; working translations belong inside `cards/*.md` clearly labeled as *Working Translation*).
 * **Mark non-text artifacts explicitly:** `[Letterhead: ...]`, `[Seal: ...]`, `[Stamp: ...]`, `[Signature: ...]`, `[Handwritten: ...]`, `[Crossed out: ...]`.

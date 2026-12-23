@@ -21,6 +21,10 @@ inbox/
 !docs/architecture-blueprint.pdf
 !docs/regional-context/*.pdf
 
+# Explicitly allow template/publication assets (social previews, slides, diagrams, styles)
+# NOTE: If using this template for a real case, delete `assets/` and remove this rule.
+!assets/**
+
 # Environment, secrets, and local credentials
 .env
 .env.*

@@ -11,7 +11,6 @@ counsel:
   self: ""                    # Lead counsel name & firm
   opponent: ""                # Opposing counsel name & firm
 drive_root_url: ""            # Root Google Drive folder containing immutable originals
-deadline_basis_notes: ""      # e.g., Calendar days vs. court days, recess rules, timezone
 status: "active"              # active | stayed | appeal | closed
 ---
 
@@ -26,4 +25,4 @@ Brief 2–4 line factual background of the proceeding, core relief sought, and c
 - **Opposing Counsel:** `<counsel.opponent>`
 
 ## Procedural Notes
-- Record jurisdiction-specific service rules, court recess windows, or standing judicial orders that govern deadline calculations.
+- Record standing judicial orders and other procedural facts that apply to the whole case.

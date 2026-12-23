@@ -17,7 +17,7 @@ Then fill in `cases/2026-main-claim/CASE_PROFILE.md` with the case number, court
 
 ```text
 cases/<case-slug>/
-├── CASE_PROFILE.md   # Case passport (Court, Case #, Parties, Google Drive root, deadline rules)
+├── CASE_PROFILE.md   # Case passport (Court, Case #, Parties, Google Drive root)
 ├── registry.csv      # Flat machine-readable document index
 ├── TIMELINE.md       # Chronological case log
 ├── inbox/            # Temporary local staging for raw PDFs & batches (gitignored!)

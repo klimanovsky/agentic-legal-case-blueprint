@@ -1,6 +1,6 @@
 # Agentic Legal Case Blueprint
 
-A **platform-agnostic, vendor-free architecture** for organizing court filings, judicial orders, evidence, deadlines, and case strategy using **Google Drive + Private GitHub + Markdown + Open Agent Skills (`AGENTS.md` / `SKILL.md`)**.
+A **platform-agnostic, vendor-free architecture** for organizing court filings, judicial orders, evidence, and case strategy using **Google Drive + Private GitHub + Markdown + Open Agent Skills (`AGENTS.md` / `SKILL.md`)**.
 
 🌐 **Live Overview & PDF Downloads:** [agentic-legal-case-blueprint.github.io](https://agentic-legal-case-blueprint.github.io/)
 
@@ -17,7 +17,7 @@ Most legal workflows either lock your files into expensive proprietary silos or 
 
 1. **Google Drive (Binary Vault):** Stores immutable original PDFs, stamped scans, photos, and audio. Easy mobile access and one-click sharing with counsel.
 2. **Private GitHub (Canonical Text Core — `cases/<case-slug>/`):** Stores lightweight Markdown only—a `CASE_PROFILE.md` passport, verbatim transcriptions with physical page anchors, structured YAML case cards, a flat `registry.csv`, a master `TIMELINE.md`, and version-controlled drafts (`git diff`). Scales seamlessly from one case to multiple related proceedings (claim, counterclaim, appeal, enforcement).
-3. **Platform-Agnostic Agent Layer (`AGENTS.md` + `.agents/`):** Encodes repeatable procedures as open-standard Agent Skills (`SKILL.md`), deterministic Python validators (`verify_repo.py`, `check_deadlines.py`), and bias-resistant subagent roles (`fact-checker`, `opposing-counsel`, `drafter`). Switch freely between Google Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, or local LLMs without migrating your data.
+3. **Platform-Agnostic Agent Layer (`AGENTS.md` + `.agents/`):** Encodes repeatable procedures as open-standard Agent Skills (`SKILL.md`), a deterministic Python validator (`verify_repo.py`), and bias-resistant subagent roles (`fact-checker`, `opposing-counsel`, `drafter`). Switch freely between Google Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, or local LLMs without migrating your data.
 
 ---
 
@@ -32,14 +32,14 @@ flowchart TD
     subgraph L2["Layer 2: Canonical Text Core (Private Git: cases/&lt;slug&gt;/)"]
         PROFILE["CASE_PROFILE.md<br/>Docket #, court, parties, Drive root"]
         FULL["sources_md/*.full.md<br/>Verbatim AI transcription + SHA-256<br/>Physical page anchors: page N"]
-        CARDS["cards/*.md<br/>YAML metadata, summary, deadlines,<br/>verified verbatim quotes"]
+        CARDS["cards/*.md<br/>YAML metadata, summary,<br/>verified verbatim quotes"]
         INDEX["registry.csv & TIMELINE.md<br/>Flat index & chronology"]
         DRAFTS["drafts/*.md<br/>Version-controlled filings & notes"]
     end
 
     subgraph L3["Layer 3: Platform-Agnostic Agent Layer (Control Plane)"]
         RULES["AGENTS.md<br/>Zero-hallucination, citation & anti-injection rules"]
-        SKILLS[".agents/skills/<br/>case-intake | deadline-audit | repo-audit"]
+        SKILLS[".agents/skills/<br/>case-intake | repo-audit"]
         ROLES[".agents/roles/<br/>fact-checker | opposing-counsel | drafter"]
         ENGINE["Any AI Engine<br/>Antigravity / Claude Code / Codex / Gemini CLI / Cursor / Local LLM"]
     end
@@ -59,8 +59,9 @@ flowchart TD
 * **Clean Control Plane vs. Data Plane Separation:** All case data lives inside isolated, portable `cases/<case-slug>/` directories with case-relative paths—never mixed with repository tooling, CI, or policies at root.
 * **1 PDF = 2 Markdown Files:**
   * `cases/<slug>/sources_md/<stem>.full.md` — immutable, verbatim multimodal AI transcription (no traditional OCR libraries) with `<!-- page: N -->` anchors, explicit `[Stamp: ...]` / `[ILLEGIBLE]` markers, and zero auto-correction of source typos.
-  * `cases/<slug>/cards/<stem>.md` — concise analytical card with structured YAML frontmatter and verbatim quotes verified deterministically by `verify_repo.py` and `ripgrep` (`rg`).
-* **Multi-Case Ready, Client-Isolated:** Manage one case or multiple related proceedings (`cases/main/`, `cases/appeal-01/`) with unified cross-case deadline audits—while keeping unrelated clients in separate private repositories.
+  * `cases/<slug>/cards/<stem>.md` — concise analytical card with structured YAML frontmatter and verbatim quotes.
+* **Checked Citations in Cards and Drafts:** `verify_repo.py` confirms that every `(M42, p. 3)` leads to an existing document and page, and that quoted text next to it is on that page of the transcription word for word. It cannot judge a paraphrase or compare the transcription with the original PDF.
+* **Multi-Case Ready, Client-Isolated:** Manage one case or multiple related proceedings (`cases/main/`, `cases/appeal-01/`) side by side—while keeping unrelated clients in separate private repositories.
 * **Isolated Subagent Roles:** Separate fact retrieval (`fact-checker`), adversarial Red-Team critique (`opposing-counsel`), and drafting (`drafter`) into clean contexts to prevent AI confirmation bias.
 * **Zero Case Binaries in Git:** `.gitignore`, `.githooks/pre-commit`, and `verify_repo.py --check-git` block `inbox/` (at any depth) and all case `.pdf`, image, Office, and audio files from ever entering Git history.
 
@@ -79,8 +80,7 @@ flowchart TD
 ├── .agents/
 │   ├── skills/
 │   │   ├── case-intake/               # Multimodal PDF ingestion & card creation + split_pdf.py
-│   │   ├── deadline-audit/            # Multi-case & single-case deadline auditor
-│   │   └── repo-audit/                # Deterministic quote, page-anchor & Git hygiene auditor
+│   │   └── repo-audit/                # Deterministic citation, quote, page-anchor & Git hygiene auditor
 │   └── roles/
 │       ├── fact-checker.md            # Read-only evidence & page locator
 │       ├── opposing-counsel.md        # Adversarial Red-Team reviewer
@@ -156,17 +156,14 @@ mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 2. Drop a temporary local copy into `cases/2026-main-claim/inbox/` (ignored by Git).
 3. Prompt your AI agent of choice:
    > *"Run the `case-intake` skill for case `2026-main-claim` on `cases/2026-main-claim/inbox/2026-05-14_M42_Decision.pdf` with `doc_id: M42` and Drive URL `https://drive.google.com/...`."*
-4. Review any `[ILLEGIBLE]` flags reported by the agent and transfer all extracted procedural deadlines into your calendar with dual reminders.
+4. Review any `[ILLEGIBLE]` flags reported by the agent against the original PDF in Google Drive.
 
 ### 5. Try the Sample Case & Guardrails
-Test the deterministic deadline auditor, repository verifier, and automated test suite immediately against the fictional sample case in `examples/acme-v-doe/`:
+Test the deterministic repository verifier and the automated test suite immediately against the fictional sample case in `examples/acme-v-doe/`:
 
 ```bash
-# Audit sample deadlines (or omit --case-dir to audit ALL active cases under cases/*/)
-python3 .agents/skills/deadline-audit/scripts/check_deadlines.py \
-  --case-dir examples/acme-v-doe --as-of 2026-01-25
-
-# Deterministically verify verbatim quotes, page anchors, [ILLEGIBLE] sync, and indexes
+# Verify citations, verbatim quotes, page anchors, [ILLEGIBLE] sync, and indexes
+# (omit --case-dir to check ALL active cases under cases/*/)
 python3 .agents/skills/repo-audit/scripts/verify_repo.py \
   --case-dir examples/acme-v-doe
 
@@ -197,7 +194,6 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 
 * **AI Provider Selection:** Never process confidential case records through consumer AI tiers that retain data for model training. Use enterprise/business tiers with **Zero Data Retention (ZDR)** agreements, API endpoints with training opted out, or fully local LLMs.
 * **Human-in-the-Loop:** Keep AI workflows read-only with respect to external systems. Never grant autonomous agents permission to email counsel, file with courts, or modify original evidence.
-* **Deadlines Belong in a Calendar:** Markdown files and Git do not send push alerts. Always mirror statutory and court-ordered deadlines into a dedicated calendar.
 
 ---
 

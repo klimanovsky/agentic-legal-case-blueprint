@@ -1,0 +1,38 @@
+# Local staging for raw case PDFs, scans, and split batches
+inbox/
+
+# Block all case binaries from ever entering Git history
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.tif
+*.tiff
+*.heic
+*.mp3
+*.m4a
+*.wav
+*.ogg
+*.docx
+*.xlsx
+
+# Explicitly allow ONLY the public blueprint documentation PDFs
+!docs/architecture-blueprint.pdf
+!docs/regional-context/*.pdf
+
+# Environment, secrets, and local credentials
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+token.json
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db

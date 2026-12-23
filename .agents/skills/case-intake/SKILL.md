@@ -1,0 +1,109 @@
+---
+name: case-intake
+description: >
+  Ingest a new legal PDF document into the case repository without traditional OCR
+  libraries: split long PDFs into 4-page batches, transcribe verbatim via multimodal
+  AI with physical page anchors, create a structured YAML analytical card, and update
+  registry.csv and TIMELINE.md. Use whenever adding a court filing, motion, judicial
+  order, protocol, contract, or exhibit.
+---
+
+# Skill: Legal Document Intake (`case-intake`)
+
+## Required Inputs
+Before starting, confirm you have:
+1. Path to the source PDF inside the local `inbox/` folder (gitignored).
+2. Unique short document identifier `doc_id` (e.g., `M42`, `D15`, `E07`).
+3. Google Drive link to the immutable original (`drive_url`) — if unavailable, set `""` and flag it in the final summary.
+
+If `doc_id` is not provided, inspect the last entry in `registry.csv` and propose the next sequential ID before proceeding.
+
+---
+
+## Step 1. Hash & Batch the PDF
+Run the deterministic splitter script (never read a long PDF in a single unstructured pass):
+
+```bash
+python3 .agents/skills/case-intake/scripts/split_pdf.py \
+  "<path_to_pdf>" \
+  --batch-size 4 \
+  --out-dir "inbox/.batches/<doc_id>"
+```
+
+The script outputs a JSON manifest containing `source_file`, `stem`, `sha256`, `total_pages`, and `batches` (each with `file`, `start_page`, `end_page`).
+
+> If your current AI platform cannot read PDF batches directly as visual input, pass `--render-png` (requires `pdftoppm`) or ask the user to attach the generated batch files sequentially.
+
+---
+
+## Step 2. Pass 1 — Verbatim Transcription (`sources_md/<stem>.full.md`)
+
+Create `sources_md/<stem>.full.md` (where `<stem>` is the source PDF filename without `.pdf`, e.g., `2026-05-14_M42_Decision`).
+
+Write the YAML frontmatter from the script manifest first:
+
+```yaml
+---
+doc_id: "<doc_id>"
+source_file: "<source_file>"
+source_sha256: "<sha256>"
+drive_url: "<drive_url>"
+total_pages: <total_pages>
+transcription_method: "multimodal-llm-verbatim"
+---
+```
+
+Process **every batch in `batches` in strict sequential order**, appending to `sources_md/<stem>.full.md`. Follow these mandatory rules:
+
+### Strict Verbatim Transcription Rules
+1. **100% Verbatim Only:** Transcribe every word on every page. Never summarize, paraphrase, condense, or omit footnotes, headers, or margins.
+2. **Zero Auto-Correction:** Do NOT fix spelling mistakes, punctuation, grammar, wrong dates, wrong sums, or misquoted statutes. Preserve the original text exactly as printed or written.
+3. **Physical Page Anchors:** Before each page in the batch (`start_page..end_page` from the manifest), insert these exact two anchor lines:
+   ```markdown
+   <!-- page: N -->
+   ###### [<doc_id> | p. N]
+   ```
+   Always use the physical 1-based PDF page index, even if the printed page number differs or is missing.
+4. **Non-Text Artifacts:** Record stamps, seals, and handwritten notes inline where they appear:
+   - `[Letterhead: <header text>]`
+   - `[Seal: <readable text or "unreadable round seal">]`
+   - `[Stamp: <date, filing number, stamp text>]`
+   - `[Signature: <printed name if present, else "signature">]`
+   - `[Handwritten: <text>]`
+   - `[Crossed out: <text>]`
+5. **Never Guess Unclear Text:** If text is smudged, obscured by a stamp, or cut off, write strictly `[ILLEGIBLE]` (or `[ILLEGIBLE: possibly "..."]` if partially readable). Never guess dates, figures, or names.
+6. **Tables & Numbering:** Preserve tables as Markdown tables without collapsing empty cells. Keep exact paragraph and clause numbering.
+7. **Original Language Only:** Transcribe strictly in the document's original language. Do not translate inside `.full.md` (working translations belong in Step 3 inside `docs/`).
+8. **Page Separator:** End every page with a horizontal rule `---`.
+
+After finishing all batches:
+- Verify the count of `<!-- page: ` markers equals `total_pages`.
+- Remove the temporary folder `inbox/.batches/<doc_id>`.
+
+---
+
+## Step 3. Pass 2 — Analytical Card (`docs/<stem>.md`)
+
+Read `.agents/skills/case-intake/assets/card-template.md` and the newly created `sources_md/<stem>.full.md`.
+
+Create `docs/<stem>.md`:
+1. Populate all YAML frontmatter fields. Use ISO dates (`YYYY-MM-DD`) exclusively.
+2. Under **Verbatim Quotes**, include 3-6 legally material excerpts (orders, claims, admissions, deadlines).
+3. Every quote MUST:
+   - match `sources_md/<stem>.full.md` **character-for-character** (verify with `rg`);
+   - include an exact citation `(<doc_id>, p. N)` (or `(<doc_id>, pp. N-N+1)` across page breaks).
+4. For foreign-language documents, you may add a clearly labeled *Working Translation* block beneath the verbatim quote without altering the original quote.
+
+---
+
+## Step 4. Index Update & Safety Verification
+
+1. **Update `registry.csv`** (preserve exact header order):
+   ```csv
+   doc_id,date,type,party,status,title,card_path,full_md_path,drive_url
+   ```
+2. **Update `TIMELINE.md`:** Insert the event in strict chronological order with a link to `docs/<stem>.md` and a 1-2 line summary.
+3. **Run 3 Mandatory Checks:**
+   - Verify every quote in `docs/<stem>.md` exists verbatim in `sources_md/<stem>.full.md` via `rg`.
+   - Confirm `git status` shows **zero** tracked or untracked case `.pdf` or `.png` files.
+   - Report back to the user: created/updated files, every page containing `[ILLEGIBLE]` for manual verification against Google Drive, and all **procedural deadlines** to mirror into a calendar.

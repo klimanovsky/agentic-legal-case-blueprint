@@ -1,0 +1,285 @@
+/* @theme case-blueprint */
+@import 'default';
+@import 'case-tokens';
+
+/*
+ * STRUCTURAL SLIDE LAYOUT + RTL/BiDi ENGINE
+ * -----------------------------------------
+ * Consumes CSS custom properties from `presentations/tokens.css`.
+ * You rarely need to edit this file when restyling in Lovable.
+ */
+
+section {
+  width: 1280px;
+  height: 720px;
+  padding: var(--slide-pad-y) var(--slide-pad-x) 52px var(--slide-pad-x);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--size-base);
+  line-height: var(--line-height-body);
+  justify-content: flex-start;
+}
+
+section::after {
+  font-size: var(--size-meta);
+  color: var(--color-muted);
+  bottom: 20px;
+  right: 36px;
+}
+
+header {
+  font-size: var(--size-meta);
+  color: var(--color-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  top: 18px;
+  left: var(--slide-pad-x);
+  right: var(--slide-pad-x);
+}
+
+footer {
+  font-size: var(--size-meta);
+  color: var(--color-muted);
+  bottom: 20px;
+  left: var(--slide-pad-x);
+  right: 90px;
+}
+
+h1 {
+  font-family: var(--font-heading);
+  color: var(--color-primary);
+  font-size: var(--size-h1);
+  line-height: 1.18;
+  margin-bottom: 18px;
+  font-weight: 700;
+}
+
+h2 {
+  font-family: var(--font-heading);
+  color: var(--color-primary);
+  font-size: var(--size-h2);
+  line-height: 1.22;
+  margin-top: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--color-border);
+  font-weight: 700;
+}
+
+h3 {
+  font-family: var(--font-heading);
+  color: var(--color-accent);
+  font-size: var(--size-h3);
+  margin-top: 14px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+p {
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+ul, ol {
+  margin-top: 6px;
+  margin-bottom: 12px;
+  padding-left: 1.25em;
+}
+
+li {
+  margin-bottom: 8px;
+}
+
+strong {
+  color: var(--color-primary);
+}
+
+a {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  color: var(--color-primary);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+pre {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  font-size: var(--size-code);
+  line-height: 1.38;
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+
+pre code {
+  border: none;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
+blockquote {
+  border-left: 4px solid var(--color-accent);
+  background-color: var(--color-surface);
+  padding: 12px 18px;
+  margin: 14px 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--color-secondary);
+  font-size: var(--size-quote);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-table);
+  margin-top: 10px;
+}
+
+th {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 9px 12px;
+  text-align: left;
+  border: 1px solid var(--color-primary);
+}
+
+td {
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+tr:nth-child(even) td {
+  background-color: var(--color-surface);
+}
+
+/* --- Lead / Title Slide --- */
+section.lead {
+  background: var(--lead-bg);
+  color: var(--lead-text);
+  justify-content: center;
+  padding: 64px 72px;
+}
+
+section.lead h1 {
+  color: var(--lead-title);
+  font-size: 48px;
+  border: none;
+  margin-bottom: 16px;
+}
+
+section.lead h2 {
+  color: var(--lead-subtitle);
+  font-size: 25px;
+  font-weight: 400;
+  border: none;
+  padding-bottom: 0;
+  margin-bottom: 24px;
+}
+
+section.lead p,
+section.lead li {
+  color: var(--lead-text);
+  font-size: 21px;
+}
+
+section.lead strong {
+  color: var(--lead-title);
+}
+
+section.lead code {
+  background-color: var(--lead-surface);
+  border-color: var(--lead-border);
+  color: var(--lead-title);
+}
+
+section.lead blockquote {
+  background-color: var(--lead-surface);
+  border-left-color: var(--lead-accent);
+  color: var(--lead-text);
+}
+
+section.lead::after {
+  display: none;
+}
+
+/* --- Compact Modifier (dense tables or longer RU translations) --- */
+section.compact {
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+section.compact table {
+  font-size: 15.5px;
+}
+
+/* --- Full RTL + BiDi Isolation for Hebrew Decks --- */
+section.rtl {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-hebrew);
+}
+
+section.rtl h1,
+section.rtl h2,
+section.rtl h3 {
+  font-family: var(--font-hebrew);
+}
+
+section.rtl ul,
+section.rtl ol {
+  padding-left: 0;
+  padding-right: 1.25em;
+}
+
+section.rtl blockquote {
+  border-left: none;
+  border-right: 4px solid var(--color-accent);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+section.lead.rtl blockquote {
+  border-right-color: var(--lead-accent);
+}
+
+section.rtl th,
+section.rtl td {
+  text-align: right;
+}
+
+section.rtl code,
+section.rtl .ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+section.rtl pre {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+
+section.rtl::after {
+  right: auto;
+  left: 36px;
+}
+
+section.rtl footer {
+  left: 90px;
+  right: var(--slide-pad-x);
+  text-align: right;
+}

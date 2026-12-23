@@ -81,9 +81,11 @@ flowchart TD
 │   │   ├── deadline-audit/
 │   │   │   ├── SKILL.md               # Deterministic deadline auditor
 │   │   │   └── scripts/check_deadlines.py
-│   │   └── repo-audit/
-│   │       ├── SKILL.md               # Deterministic repo & quote integrity guardrail
-│   │       └── scripts/verify_repo.py
+│   │   ├── repo-audit/
+│   │   │   ├── SKILL.md               # Deterministic repo & quote integrity guardrail
+│   │   │   └── scripts/verify_repo.py
+│   │   └── sync-decks/
+│   │       └── SKILL.md               # Multilingual Marp deck sync (en -> ru, he)
 │   └── roles/
 │       ├── fact-checker.md            # Read-only evidence & page locator
 │       ├── opposing-counsel.md        # Adversarial Red-Team reviewer
@@ -91,7 +93,10 @@ flowchart TD
 ├── .githooks/
 │   └── pre-commit                     # Optional local Git guardrail (blocks leaks + verifies repo)
 ├── .github/
-│   └── workflows/ci.yml               # Automated CI guardrails & unit/security tests
+│   └── workflows/
+│       ├── ci.yml                     # Automated CI guardrails & unit/security tests
+│       └── build-decks.yml            # Automated Marp PDF build & GitHub Releases publishing
+├── presentations/                     # Marp SSoT decks (en/ru/he), tokens.css, theme.css & bundled .woff2 fonts
 ├── docs/                              # Analytical YAML case cards
 ├── sources_md/                        # Verbatim .full.md transcriptions (generated)
 ├── drafts/                            # Versioned motions, outlines & responses
@@ -168,6 +173,29 @@ python3 -m unittest discover -s tests -v
 ```
 
 To benchmark how well your chosen AI model (Antigravity, Claude Code, Codex, Gemini CLI, Cursor, or a local LLM) obeys `AGENTS.md` under adversarial traps (typos, printed vs. physical page mismatch, prompt injection in exhibits, Red-Team contradiction detection), see [`evals/README.md`](evals/README.md).
+
+---
+
+## Presentations (Auto-Built PDFs)
+
+Executive presentation decks are maintained in Markdown under `presentations/` (using `en.md` as the Single Source of Truth, decoupled `tokens.css` + `theme.css`, and bundled offline `.woff2` fonts) and automatically compiled to PDF on every release via GitHub Actions:
+
+| Deck | English | Russian | Hebrew (RTL) |
+| :--- | :--- | :--- | :--- |
+| **Architecture Blueprint** | [architecture-blueprint-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/architecture-blueprint-en.pdf) | [architecture-blueprint-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/architecture-blueprint-ru.pdf) | [architecture-blueprint-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/architecture-blueprint-he.pdf) |
+| **Israel LegalTech Boutique** | [israel-legaltech-boutique-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/israel-legaltech-boutique-en.pdf) | [israel-legaltech-boutique-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/israel-legaltech-boutique-ru.pdf) | [israel-legaltech-boutique-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/israel-legaltech-boutique-he.pdf) |
+
+Build any deck locally into `dist/` (gitignored):
+
+```bash
+mkdir -p dist
+npx --yes @marp-team/marp-cli \
+  --theme-set presentations/tokens.css \
+  --theme-set presentations/theme.css \
+  --allow-local-files --pdf \
+  presentations/blueprint/en.md \
+  -o dist/architecture-blueprint-en.pdf
+```
 
 ---
 

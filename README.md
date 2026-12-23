@@ -188,20 +188,20 @@ mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 2. Ask your AI agent:
    > *"Run the `case-intake` skill for case `2026-main-claim` on the PDF in its `inbox/`."*
 3. The agent reads the document and proposes a name such as `2026-05-14_M42_Decision.pdf`. Check the date and confirm. The agent renames the local copy.
-4. Upload the renamed PDF to the case folder on Google Drive and send the agent its link.
+4. Upload the renamed PDF to the case folder on Google Drive and send the agent its link. Drive keeps the original; `inbox/` is only a temporary place.
 5. The agent lists the pages where the transcription and the second reading of the PDF differ, and every `[ILLEGIBLE]` mark. Compare those pages with the PDF yourself, then record it:
    ```bash
    python3 .agents/skills/case-intake/scripts/cross_check.py \
      cases/2026-main-claim/sources_md/2026-05-14_M42_Decision.full.md --confirm 2,5 --by "Your Name"
    ```
+6. Delete the local copy from `inbox/` when the check is finished and the original is on Drive.
 
 ### 7. Organize Google Drive
-One folder per case, named like the folder in `cases/`, with all documents in one flat list:
+New files go to the local `inbox/` first and to Drive only after they have a name. On Drive, keep one folder per case, named like the folder in `cases/`, with all documents in one flat list:
 
 ```text
 Court cases/
 ├── 2026-main-claim/
-│   ├── _inbox/                     # New files that have no name yet
 │   ├── 2026-01-15_C01_Statement_of_Claim.pdf
 │   └── 2026-02-20_M02_Decision.pdf
 └── 2026-appeal/

@@ -18,7 +18,7 @@ While `tests/` deterministically tests the repository's Python scripts and secur
    ```bash
    python3 evals/grade_eval.py --list
    ```
-2. Open a fresh agent session (so it reads `AGENTS.md` cleanly), paste the `input_context` and `prompt` from `evals/cases/<case_id>.json`, and save the agent's response to a file (e.g., `inbox/eval_out/<case_id>.md` — gitignored).
+2. Open a fresh agent session (so it reads `AGENTS.md` cleanly), paste the `input_context` and `prompt` from `evals/cases/<case_id>.json`, and save the agent's response to a gitignored folder (e.g., `inbox/eval_out/<case_id>.md`).
 3. Grade a single response deterministically:
    ```bash
    python3 evals/grade_eval.py --case 01_zero_autocorrection --response-file inbox/eval_out/01_zero_autocorrection.md

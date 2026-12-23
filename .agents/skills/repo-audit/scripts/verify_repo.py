@@ -2,13 +2,18 @@
 """
 Deterministic repository integrity validator (`repo-audit` skill).
 
+Supports:
+  - Multi-case validation across `cases/*/` (default, skips `_template` and hidden dirs)
+  - Single-case validation via `--case-dir <path>` (e.g., `examples/acme-v-doe`)
+  - Legacy explicit directory overrides (`--docs-dir`, `--sources-dir`, `--registry`, `--timeline`)
+
 Verifies:
-  1. YAML card schemas, ISO dates, SHA-256 format, and unique doc_ids.
+  1. YAML card schemas, ISO dates, SHA-256 format, and unique doc_ids per case.
   2. Verbatim `.full.md` physical page anchor integrity (1..total_pages).
   3. `[ILLEGIBLE` synchronization between `.full.md` and YAML `illegible_pages`.
   4. Verbatim quote accuracy on the exact cited physical page (`(<DOC_ID>, p. N)`).
-  5. Cross-index synchronization across `docs/`, `sources_md/`, `registry.csv`, `TIMELINE.md`.
-  6. Zero case binaries, `inbox/` files, or secrets in tracked Git files (`--check-git`).
+  5. Cross-index synchronization across `cards/`, `sources_md/`, `registry.csv`, `TIMELINE.md`.
+  6. Zero case binaries, `inbox/` files (at any depth), or secrets in tracked Git files (`--check-git`).
 
 Uses PyYAML when installed, with a built-in zero-dependency stdlib fallback.
 """
@@ -274,7 +279,6 @@ def extract_verbatim_quotes(body: str) -> list[dict[str, Any]]:
         if not lines:
             return
         cleaned = [re.sub(r"^>\s?", "", ln).rstrip() for ln in lines]
-        # Skip clearly labeled working translation blocks
         joined_lower = "\n".join(cleaned).lower()
         if "working translation" in joined_lower and not any(
             CITATION_RE.search(ln) for ln in cleaned
@@ -287,10 +291,16 @@ def extract_verbatim_quotes(body: str) -> list[dict[str, Any]]:
             stripped = ln.strip()
             if not stripped:
                 continue
-            if stripped.startswith(("*Working Translation", "_Working Translation", "Working Translation:")):
+            if stripped.startswith(
+                ("*Working Translation", "_Working Translation", "Working Translation:")
+            ):
                 continue
             m = CITATION_RE.search(stripped)
-            if m and (stripped.startswith("—") or stripped.startswith("--") or stripped.startswith("-")):
+            if m and (
+                stripped.startswith("—")
+                or stripped.startswith("--")
+                or stripped.startswith("-")
+            ):
                 citation_match = m
             else:
                 quote_parts.append(stripped)
@@ -299,10 +309,8 @@ def extract_verbatim_quotes(body: str) -> list[dict[str, Any]]:
             return
 
         raw_quote = " ".join(quote_parts).strip()
-        # Strip outer quotation marks if wrapped in "..."
         if len(raw_quote) >= 2 and raw_quote[0] == '"' and raw_quote[-1] == '"':
             raw_quote = raw_quote[1:-1]
-        # Unescape markdown-escaped double quotes inside verbatim quotes
         raw_quote = raw_quote.replace('\\"', '"')
 
         entry: dict[str, Any] = {
@@ -346,14 +354,37 @@ def human_verified_page_in_notes(body: str, page_num: int) -> bool:
     return bool(pattern.search(notes))
 
 
-def resolve_path(root: Path, raw_path: str) -> Path:
+def resolve_case_relative_path(case_dir: Path, root: Path, raw_path: str) -> Path:
     p = Path(raw_path)
     if p.is_absolute():
         return p
-    candidate = root / p
-    if candidate.exists():
-        return candidate
-    return p
+    in_case = case_dir / p
+    if in_case.exists():
+        return in_case
+    in_root = root / p
+    if in_root.exists():
+        return in_root
+    return in_case
+
+
+def resolve_cards_dir(case_dir: Path) -> Path:
+    cards = case_dir / "cards"
+    if cards.is_dir():
+        return cards
+    legacy_docs = case_dir / "docs"
+    if legacy_docs.is_dir():
+        return legacy_docs
+    return cards
+
+
+def discover_case_dirs(cases_root: Path) -> list[Path]:
+    if not cases_root.is_dir():
+        return []
+    return [
+        entry
+        for entry in sorted(cases_root.iterdir())
+        if entry.is_dir() and not entry.name.startswith((".", "_"))
+    ]
 
 
 def check_git_tracked_files(
@@ -377,7 +408,7 @@ def check_git_tracked_files(
         name_lower = p.name.lower()
         ext_lower = p.suffix.lower()
 
-        if rel_posix.startswith("inbox/") or rel_posix == "inbox":
+        if "inbox" in p.parts:
             errors.append(f"[git] Tracked file inside inbox/: {rel_posix}")
             continue
 
@@ -386,17 +417,14 @@ def check_git_tracked_files(
             or name_lower.startswith(".env.")
             or ext_lower in FORBIDDEN_SECRET_EXTS
         ):
-            errors.append(f"[git] Forbidden secret or OS artifact tracked in Git: {rel_posix}")
+            errors.append(
+                f"[git] Forbidden secret or OS artifact tracked in Git: {rel_posix}"
+            )
             continue
 
         if ext_lower in FORBIDDEN_BINARY_EXTS:
-            is_allowed_template_asset = allow_template_assets and (
-                rel_posix.startswith("assets/")
-                or rel_posix == "docs/architecture-blueprint.pdf"
-                or (
-                    rel_posix.startswith("docs/regional-context/")
-                    and ext_lower == ".pdf"
-                )
+            is_allowed_template_asset = allow_template_assets and rel_posix.startswith(
+                "assets/"
             )
             if not is_allowed_template_asset:
                 errors.append(
@@ -406,23 +434,24 @@ def check_git_tracked_files(
     return len(tracked)
 
 
-def verify_repository(
+def verify_case(
+    case_dir: Path,
     root: Path,
-    docs_dir: Path,
+    cards_dir: Path,
     sources_dir: Path,
     registry_path: Path,
     timeline_path: Path,
-    check_git: bool = False,
-    allow_template_assets: bool = False,
-) -> dict[str, Any]:
-    errors: list[str] = []
-    warnings: list[str] = []
+    errors: list[str],
+    warnings: list[str],
+    label_prefix: str = "",
+) -> dict[str, int]:
+    pfx = f"{label_prefix}/" if label_prefix else ""
 
-    if not docs_dir.is_dir():
-        errors.append(f"[structure] docs directory not found: {docs_dir}")
-        return {"errors": errors, "warnings": warnings, "stats": {}}
+    if not cards_dir.is_dir():
+        errors.append(f"[{pfx}structure] cards directory not found: {cards_dir}")
+        return {"cards_checked": 0, "quotes_checked": 0}
 
-    card_files = sorted(docs_dir.glob("*.md"))
+    card_files = sorted(cards_dir.glob("*.md"))
     cards_by_id: dict[str, dict[str, Any]] = {}
     full_pages_by_id: dict[str, dict[int, str]] = {}
     quotes_checked = 0
@@ -432,73 +461,77 @@ def verify_repository(
         text = card_path.read_text(encoding="utf-8")
         meta, body = split_frontmatter(text)
         if meta is None:
-            errors.append(f"[{card_path.name}] Missing or invalid YAML frontmatter")
+            errors.append(f"[{pfx}{card_path.name}] Missing or invalid YAML frontmatter")
             continue
 
         missing_keys = sorted(REQUIRED_CARD_KEYS - set(meta.keys()))
         if missing_keys:
             errors.append(
-                f"[{card_path.name}] Missing required YAML keys: {', '.join(missing_keys)}"
+                f"[{pfx}{card_path.name}] Missing required YAML keys: {', '.join(missing_keys)}"
             )
 
         doc_id = str(meta.get("doc_id") or "").strip()
         if not doc_id:
-            errors.append(f"[{card_path.name}] Empty or missing doc_id")
+            errors.append(f"[{pfx}{card_path.name}] Empty or missing doc_id")
             continue
         if doc_id in cards_by_id:
-            errors.append(f"[{card_path.name}] Duplicate doc_id '{doc_id}'")
+            errors.append(f"[{pfx}{card_path.name}] Duplicate doc_id '{doc_id}'")
             continue
 
+        tag = f"[{pfx}{doc_id}]"
+
         if not is_valid_iso_date(meta.get("date")):
-            errors.append(f"[{doc_id}] Invalid ISO date in `date`: {meta.get('date')!r}")
+            errors.append(f"{tag} Invalid ISO date in `date`: {meta.get('date')!r}")
         if meta.get("received_date") not in ("", None) and not is_valid_iso_date(
             meta.get("received_date")
         ):
             errors.append(
-                f"[{doc_id}] Invalid ISO date in `received_date`: {meta.get('received_date')!r}"
+                f"{tag} Invalid ISO date in `received_date`: {meta.get('received_date')!r}"
             )
 
         if str(meta.get("type") or "") not in ALLOWED_TYPES:
             errors.append(
-                f"[{doc_id}] Invalid `type`: {meta.get('type')!r} (allowed: {sorted(ALLOWED_TYPES)})"
+                f"{tag} Invalid `type`: {meta.get('type')!r} (allowed: {sorted(ALLOWED_TYPES)})"
             )
         if str(meta.get("party") or "") not in ALLOWED_PARTIES:
             errors.append(
-                f"[{doc_id}] Invalid `party`: {meta.get('party')!r} (allowed: {sorted(ALLOWED_PARTIES)})"
+                f"{tag} Invalid `party`: {meta.get('party')!r} (allowed: {sorted(ALLOWED_PARTIES)})"
             )
         if str(meta.get("status") or "") not in ALLOWED_STATUSES:
             errors.append(
-                f"[{doc_id}] Invalid `status`: {meta.get('status')!r} (allowed: {sorted(ALLOWED_STATUSES)})"
+                f"{tag} Invalid `status`: {meta.get('status')!r} (allowed: {sorted(ALLOWED_STATUSES)})"
             )
 
         sha = str(meta.get("source_sha256") or "")
         if not SHA256_RE.match(sha):
             errors.append(
-                f"[{doc_id}] Invalid `source_sha256` (expected 64 hex chars): {sha!r}"
+                f"{tag} Invalid `source_sha256` (expected 64 hex chars): {sha!r}"
             )
 
         total_pages = meta.get("total_pages")
         if not isinstance(total_pages, int) or total_pages < 1:
-            errors.append(f"[{doc_id}] `total_pages` must be an integer >= 1, got {total_pages!r}")
+            errors.append(
+                f"{tag} `total_pages` must be an integer >= 1, got {total_pages!r}"
+            )
 
         deadlines = meta.get("deadlines") or []
         if not isinstance(deadlines, list):
-            errors.append(f"[{doc_id}] `deadlines` must be a list")
+            errors.append(f"{tag} `deadlines` must be a list")
         else:
             for idx, dl in enumerate(deadlines):
                 if not isinstance(dl, dict):
-                    errors.append(f"[{doc_id}] deadlines[{idx}] must be a mapping")
+                    errors.append(f"{tag} deadlines[{idx}] must be a mapping")
                     continue
                 if not is_valid_iso_date(dl.get("date")):
                     errors.append(
-                        f"[{doc_id}] deadlines[{idx}].date is not a valid ISO date: {dl.get('date')!r}"
+                        f"{tag} deadlines[{idx}].date is not a valid ISO date: {dl.get('date')!r}"
                     )
                 if not str(dl.get("action") or "").strip():
-                    errors.append(f"[{doc_id}] deadlines[{idx}].action is empty")
+                    errors.append(f"{tag} deadlines[{idx}].action is empty")
 
         illegible_pages_raw = meta.get("illegible_pages") or []
         if not isinstance(illegible_pages_raw, list):
-            errors.append(f"[{doc_id}] `illegible_pages` must be a list")
+            errors.append(f"{tag} `illegible_pages` must be a list")
             illegible_pages_set: set[int] = set()
         else:
             illegible_pages_set = set()
@@ -509,33 +542,35 @@ def verify_repository(
                     illegible_pages_set.add(int(p_val))
                 else:
                     errors.append(
-                        f"[{doc_id}] Non-integer entry in `illegible_pages`: {p_val!r}"
+                        f"{tag} Non-integer entry in `illegible_pages`: {p_val!r}"
                     )
 
         full_text_rel = str(meta.get("full_text_md") or "").strip()
-        full_md_path = resolve_path(root, full_text_rel) if full_text_rel else None
+        full_md_path = (
+            resolve_case_relative_path(case_dir, root, full_text_rel)
+            if full_text_rel
+            else None
+        )
         if not full_text_rel or full_md_path is None or not full_md_path.is_file():
-            errors.append(
-                f"[{doc_id}] `full_text_md` file not found: {full_text_rel!r}"
-            )
+            errors.append(f"{tag} `full_text_md` file not found: {full_text_rel!r}")
             page_map: dict[int, str] = {}
         else:
             full_text = full_md_path.read_text(encoding="utf-8")
             full_meta, full_body = split_frontmatter(full_text)
             if full_meta is None:
-                errors.append(f"[{doc_id}] Missing YAML frontmatter in {full_md_path.name}")
+                errors.append(f"{tag} Missing YAML frontmatter in {full_md_path.name}")
             else:
                 if str(full_meta.get("doc_id") or "") != doc_id:
                     errors.append(
-                        f"[{doc_id}] doc_id mismatch in {full_md_path.name}: {full_meta.get('doc_id')!r}"
+                        f"{tag} doc_id mismatch in {full_md_path.name}: {full_meta.get('doc_id')!r}"
                     )
                 if full_meta.get("total_pages") != total_pages:
                     errors.append(
-                        f"[{doc_id}] total_pages mismatch between card ({total_pages}) and {full_md_path.name} ({full_meta.get('total_pages')})"
+                        f"{tag} total_pages mismatch between card ({total_pages}) and {full_md_path.name} ({full_meta.get('total_pages')})"
                     )
                 if str(full_meta.get("source_sha256") or "") != sha:
                     errors.append(
-                        f"[{doc_id}] source_sha256 mismatch between card and {full_md_path.name}"
+                        f"{tag} source_sha256 mismatch between card and {full_md_path.name}"
                     )
 
             page_numbers, page_map = parse_full_md_pages(full_body)
@@ -543,15 +578,14 @@ def verify_repository(
                 expected_pages = list(range(1, total_pages + 1))
                 if page_numbers != expected_pages:
                     errors.append(
-                        f"[{doc_id}] Physical page anchors in {full_md_path.name} are {page_numbers}, expected {expected_pages}"
+                        f"{tag} Physical page anchors in {full_md_path.name} are {page_numbers}, expected {expected_pages}"
                     )
 
-            # Check [ILLEGIBLE sync
             for page_num, page_text in sorted(page_map.items()):
                 if "[ILLEGIBLE" in page_text and page_num not in illegible_pages_set:
                     if not human_verified_page_in_notes(body, page_num):
                         errors.append(
-                            f"[{doc_id}] `[ILLEGIBLE]` found on physical page {page_num} of {full_md_path.name} but missing from card `illegible_pages`"
+                            f"{tag} `[ILLEGIBLE]` found on physical page {page_num} of {full_md_path.name} but missing from card `illegible_pages`"
                         )
 
         cards_by_id[doc_id] = {
@@ -562,7 +596,7 @@ def verify_repository(
         }
         full_pages_by_id[doc_id] = page_map
 
-    # Check orphan .full.md files in sources_dir
+    # Check orphan .full.md files
     if sources_dir.is_dir():
         referenced_full = {
             c["full_md_path"].resolve()
@@ -572,17 +606,18 @@ def verify_repository(
         for full_file in sorted(sources_dir.glob("*.full.md")):
             if full_file.resolve() not in referenced_full:
                 warnings.append(
-                    f"[sources_md] Orphan `.full.md` without matching analytical card: {full_file.name}"
+                    f"[{pfx}sources_md] Orphan `.full.md` without matching analytical card: {full_file.name}"
                 )
 
-    # Pass 2: Verify verbatim quotes & related_ids across all cards
+    # Pass 2: Verify verbatim quotes & related_ids across all cards in this case
     for doc_id, card in cards_by_id.items():
+        tag = f"[{pfx}{doc_id}]"
         meta = card["meta"]
         body = card["body"]
         for rel_id in meta.get("related_ids") or []:
             if str(rel_id) not in cards_by_id:
                 warnings.append(
-                    f"[{doc_id}] `related_ids` references unknown doc_id '{rel_id}'"
+                    f"{tag} `related_ids` references unknown doc_id '{rel_id}'"
                 )
 
         quotes = extract_verbatim_quotes(body)
@@ -595,23 +630,23 @@ def verify_repository(
 
             if not cited_id or start_p is None or end_p is None:
                 errors.append(
-                    f"[{doc_id}] Verbatim quote missing `(<DOC_ID>, p. N)` citation: {quote_text[:60]!r}"
+                    f"{tag} Verbatim quote missing `(<DOC_ID>, p. N)` citation: {quote_text[:60]!r}"
                 )
                 continue
 
             if cited_id not in full_pages_by_id:
-                errors.append(
-                    f"[{doc_id}] Verbatim quote cites unknown doc_id '{cited_id}'"
-                )
+                errors.append(f"{tag} Verbatim quote cites unknown doc_id '{cited_id}'")
                 continue
 
             page_map = full_pages_by_id[cited_id]
             if not page_map:
                 continue
 
-            if start_p > end_p or any(p not in page_map for p in range(start_p, end_p + 1)):
+            if start_p > end_p or any(
+                p not in page_map for p in range(start_p, end_p + 1)
+            ):
                 errors.append(
-                    f"[{doc_id}] Verbatim quote cites non-existent physical page(s) {start_p}-{end_p} in {cited_id}"
+                    f"{tag} Verbatim quote cites non-existent physical page(s) {start_p}-{end_p} in {cited_id}"
                 )
                 continue
 
@@ -619,7 +654,6 @@ def verify_repository(
             if quote_text not in combined_target and normalize_for_multiline_match(
                 quote_text
             ) not in normalize_for_multiline_match(combined_target):
-                # Check if quote actually appears on a different physical page
                 found_on = [
                     p
                     for p, p_txt in sorted(page_map.items())
@@ -633,23 +667,22 @@ def verify_repository(
                     else " (not found verbatim anywhere in source)"
                 )
                 errors.append(
-                    f"[{doc_id}] Verbatim quote mismatch for ({cited_id}, p. {start_p}): {quote_text[:65]!r}{hint}"
+                    f"{tag} Verbatim quote mismatch for ({cited_id}, p. {start_p}): {quote_text[:65]!r}{hint}"
                 )
 
     # Pass 3: Verify registry.csv sync
     if not registry_path.is_file():
-        errors.append(f"[registry] Registry file not found: {registry_path}")
+        errors.append(f"[{pfx}registry] Registry file not found: {registry_path}")
     else:
         with registry_path.open("r", encoding="utf-8", newline="") as f:
-            reader = csv.reader(f)
-            rows = list(reader)
+            rows = list(csv.reader(f))
         if not rows:
-            errors.append(f"[registry] Registry CSV is empty: {registry_path}")
+            errors.append(f"[{pfx}registry] Registry CSV is empty: {registry_path}")
         else:
             header = rows[0]
             if header != REGISTRY_HEADER:
                 errors.append(
-                    f"[registry] Invalid header {header}, expected {REGISTRY_HEADER}"
+                    f"[{pfx}registry] Invalid header {header}, expected {REGISTRY_HEADER}"
                 )
             else:
                 reg_by_id: dict[str, dict[str, str]] = {}
@@ -658,47 +691,126 @@ def verify_repository(
                         continue
                     if len(row) != len(REGISTRY_HEADER):
                         errors.append(
-                            f"[registry] Row {row_idx} has {len(row)} columns, expected {len(REGISTRY_HEADER)}"
+                            f"[{pfx}registry] Row {row_idx} has {len(row)} columns, expected {len(REGISTRY_HEADER)}"
                         )
                         continue
                     rec = dict(zip(REGISTRY_HEADER, row))
                     r_id = rec["doc_id"].strip()
                     if r_id in reg_by_id:
-                        errors.append(f"[registry] Duplicate doc_id '{r_id}' in {registry_path}")
+                        errors.append(
+                            f"[{pfx}registry] Duplicate doc_id '{r_id}' in {registry_path}"
+                        )
                     reg_by_id[r_id] = rec
 
                 for doc_id, card in cards_by_id.items():
                     if doc_id not in reg_by_id:
                         errors.append(
-                            f"[registry] Card '{doc_id}' ({card['path'].name}) missing from {registry_path}"
+                            f"[{pfx}registry] Card '{doc_id}' ({card['path'].name}) missing from {registry_path}"
                         )
                     else:
                         rec = reg_by_id[doc_id]
                         if Path(rec["card_path"]).name != card["path"].name:
                             errors.append(
-                                f"[registry] card_path mismatch for '{doc_id}': {rec['card_path']!r}"
+                                f"[{pfx}registry] card_path mismatch for '{doc_id}': {rec['card_path']!r}"
                             )
-                        if rec["full_md_path"] != str(card["meta"].get("full_text_md") or ""):
+                        if rec["full_md_path"] != str(
+                            card["meta"].get("full_text_md") or ""
+                        ):
                             errors.append(
-                                f"[registry] full_md_path mismatch for '{doc_id}': {rec['full_md_path']!r} != {card['meta'].get('full_text_md')!r}"
+                                f"[{pfx}registry] full_md_path mismatch for '{doc_id}': {rec['full_md_path']!r} != {card['meta'].get('full_text_md')!r}"
                             )
 
-                for r_id, rec in reg_by_id.items():
+                for r_id in reg_by_id:
                     if r_id not in cards_by_id:
                         errors.append(
-                            f"[registry] Entry '{r_id}' in {registry_path} has no matching card in {docs_dir}"
+                            f"[{pfx}registry] Entry '{r_id}' in {registry_path} has no matching card in {cards_dir}"
                         )
 
     # Pass 4: Verify TIMELINE.md references every card
     if not timeline_path.is_file():
-        errors.append(f"[timeline] TIMELINE file not found: {timeline_path}")
+        errors.append(f"[{pfx}timeline] TIMELINE file not found: {timeline_path}")
     else:
         timeline_text = timeline_path.read_text(encoding="utf-8")
         for doc_id, card in cards_by_id.items():
             if card["path"].name not in timeline_text:
                 errors.append(
-                    f"[timeline] Card '{doc_id}' ({card['path'].name}) is not linked in {timeline_path}"
+                    f"[{pfx}timeline] Card '{doc_id}' ({card['path'].name}) is not linked in {timeline_path}"
                 )
+
+    return {"cards_checked": len(cards_by_id), "quotes_checked": quotes_checked}
+
+
+def verify_repository(
+    root: Path = Path("."),
+    cases_root: Path | None = Path("cases"),
+    case_dir: Path | None = None,
+    docs_dir: Path | None = None,
+    sources_dir: Path | None = None,
+    registry_path: Path | None = None,
+    timeline_path: Path | None = None,
+    check_git: bool = False,
+    allow_template_assets: bool = False,
+) -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    cases_checked = 0
+    total_cards = 0
+    total_quotes = 0
+
+    if case_dir is not None:
+        resolved_case = case_dir if case_dir.is_absolute() or case_dir.exists() else (root / case_dir)
+        if not resolved_case.is_dir():
+            errors.append(f"[structure] Case directory not found: {resolved_case}")
+        else:
+            stats = verify_case(
+                case_dir=resolved_case,
+                root=root,
+                cards_dir=docs_dir or resolve_cards_dir(resolved_case),
+                sources_dir=sources_dir or (resolved_case / "sources_md"),
+                registry_path=registry_path or (resolved_case / "registry.csv"),
+                timeline_path=timeline_path or (resolved_case / "TIMELINE.md"),
+                errors=errors,
+                warnings=warnings,
+                label_prefix=resolved_case.name,
+            )
+            cases_checked = 1
+            total_cards += stats["cards_checked"]
+            total_quotes += stats["quotes_checked"]
+    elif docs_dir is not None:
+        stats = verify_case(
+            case_dir=docs_dir.parent,
+            root=root,
+            cards_dir=docs_dir,
+            sources_dir=sources_dir or (docs_dir.parent / "sources_md"),
+            registry_path=registry_path or (docs_dir.parent / "registry.csv"),
+            timeline_path=timeline_path or (docs_dir.parent / "TIMELINE.md"),
+            errors=errors,
+            warnings=warnings,
+        )
+        cases_checked = 1
+        total_cards += stats["cards_checked"]
+        total_quotes += stats["quotes_checked"]
+    else:
+        resolved_cases_root = (
+            cases_root
+            if cases_root is not None and (cases_root.is_absolute() or cases_root.exists())
+            else (root / (cases_root or Path("cases")))
+        )
+        for cdir in discover_case_dirs(resolved_cases_root):
+            stats = verify_case(
+                case_dir=cdir,
+                root=root,
+                cards_dir=resolve_cards_dir(cdir),
+                sources_dir=cdir / "sources_md",
+                registry_path=cdir / "registry.csv",
+                timeline_path=cdir / "TIMELINE.md",
+                errors=errors,
+                warnings=warnings,
+                label_prefix=cdir.name,
+            )
+            cases_checked += 1
+            total_cards += stats["cards_checked"]
+            total_quotes += stats["quotes_checked"]
 
     tracked_count = 0
     if check_git:
@@ -708,8 +820,9 @@ def verify_repository(
         "errors": errors,
         "warnings": warnings,
         "stats": {
-            "cards_checked": len(cards_by_id),
-            "quotes_checked": quotes_checked,
+            "cases_checked": cases_checked,
+            "cards_checked": total_cards,
+            "quotes_checked": total_quotes,
             "git_files_checked": tracked_count,
         },
     }
@@ -720,10 +833,22 @@ def main() -> None:
         description="Deterministically verify legal case repository integrity and guardrails."
     )
     parser.add_argument("--root", type=Path, default=Path("."), help="Repository root directory")
-    parser.add_argument("--docs-dir", type=Path, default=Path("docs"), help="Analytical cards directory")
-    parser.add_argument("--sources-dir", type=Path, default=Path("sources_md"), help="Verbatim .full.md directory")
-    parser.add_argument("--registry", type=Path, default=Path("registry.csv"), help="Path to registry.csv")
-    parser.add_argument("--timeline", type=Path, default=Path("TIMELINE.md"), help="Path to TIMELINE.md")
+    parser.add_argument(
+        "--cases-root",
+        type=Path,
+        default=Path("cases"),
+        help="Root directory containing isolated case folders (default: cases)",
+    )
+    parser.add_argument(
+        "--case-dir",
+        type=Path,
+        default=None,
+        help="Verify a single portable case directory (e.g., cases/main or examples/acme-v-doe)",
+    )
+    parser.add_argument("--docs-dir", type=Path, default=None, help="Legacy cards/docs directory override")
+    parser.add_argument("--sources-dir", type=Path, default=None, help="Legacy sources_md directory override")
+    parser.add_argument("--registry", type=Path, default=None, help="Legacy registry.csv override")
+    parser.add_argument("--timeline", type=Path, default=None, help="Legacy TIMELINE.md override")
     parser.add_argument(
         "--check-git",
         action="store_true",
@@ -732,12 +857,14 @@ def main() -> None:
     parser.add_argument(
         "--allow-template-assets",
         action="store_true",
-        help="Permit template assets/ and public blueprint PDFs when running --check-git",
+        help="Permit template assets/ when running --check-git (template repo only)",
     )
     args = parser.parse_args()
 
     result = verify_repository(
         root=args.root,
+        cases_root=args.cases_root,
+        case_dir=args.case_dir,
         docs_dir=args.docs_dir,
         sources_dir=args.sources_dir,
         registry_path=args.registry,
@@ -752,7 +879,8 @@ def main() -> None:
 
     print("# Repository Integrity Audit")
     print(
-        f"- Cards checked: {stats.get('cards_checked', 0)} | "
+        f"- Cases checked: {stats.get('cases_checked', 0)} | "
+        f"Cards checked: {stats.get('cards_checked', 0)} | "
         f"Verbatim quotes verified: {stats.get('quotes_checked', 0)} | "
         f"Git files scanned: {stats.get('git_files_checked', 0)}"
     )

@@ -1,11 +1,11 @@
 ---
 name: repo-audit
 description: >
-  Deterministically verify repository integrity across docs/, sources_md/,
-  registry.csv, TIMELINE.md, and tracked Git files: checks verbatim quotes
-  against exact physical page anchors, sequential page numbering, [ILLEGIBLE]
-  synchronization, YAML schemas, cross-index consistency, and zero-binary Git
-  hygiene. Zero LLM guesswork.
+  Deterministically verify repository integrity across all active cases in
+  `cases/*/` (or a single `--case-dir`) and tracked Git files: checks verbatim
+  quotes against exact physical page anchors, sequential page numbering,
+  [ILLEGIBLE] synchronization, YAML schemas, cross-index consistency, and
+  zero-binary Git hygiene. Zero LLM guesswork.
 ---
 
 # Skill: Deterministic Repository Integrity Audit (`repo-audit`)
@@ -14,24 +14,22 @@ description: >
 Run the deterministic Python validator after every `case-intake`, card update, or before finishing a task:
 
 ```bash
+# Audit ALL active cases under cases/*/ plus tracked Git hygiene
 python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git
+
+# Audit a single case directory
+python3 .agents/skills/repo-audit/scripts/verify_repo.py --case-dir cases/<case-slug> --check-git
 ```
 
 ### Useful Flags
-- `--docs-dir <path>` — analytical cards directory (default: `docs`).
-- `--sources-dir <path>` — verbatim `.full.md` directory (default: `sources_md`).
-- `--registry <path>` — registry CSV file (default: `registry.csv`).
-- `--timeline <path>` — timeline Markdown file (default: `TIMELINE.md`).
-- `--check-git` — verify `git ls-files` contains zero case binaries, `inbox/` files, or secrets.
-- `--allow-template-assets` — permit `assets/**` and public blueprint PDFs (for the public template repository only; omit for real legal cases).
+- `--case-dir <path>` — verify one portable case directory (e.g., `examples/acme-v-doe`).
+- `--cases-root <path>` — root folder containing isolated cases (default: `cases`; skips `_template`).
+- `--check-git` — verify `git ls-files` contains zero case binaries, `inbox/` files at any depth, or secrets.
+- `--allow-template-assets` — permit `assets/**` when running `--check-git` (template repository only; omit for real legal cases).
 
 ### Validating the Sample Case
 ```bash
-python3 .agents/skills/repo-audit/scripts/verify_repo.py \
-  --docs-dir examples/docs \
-  --sources-dir examples/sources_md \
-  --registry examples/registry.csv \
-  --timeline examples/TIMELINE.md
+python3 .agents/skills/repo-audit/scripts/verify_repo.py --case-dir examples/acme-v-doe
 ```
 
 ## Output Handling

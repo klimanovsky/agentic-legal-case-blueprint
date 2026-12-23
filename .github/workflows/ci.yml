@@ -37,24 +37,22 @@ jobs:
       - name: Verify split_pdf.py --help runs without optional deps
         run: python3 .agents/skills/case-intake/scripts/split_pdf.py --help
 
-      - name: Verify root repository integrity & zero-binary Git hygiene
+      - name: Verify live cases/ integrity & zero-binary Git hygiene
         run: |
           ALLOW_FLAG=""
           if grep -qx '!assets/\*\*' .gitignore; then
             ALLOW_FLAG="--allow-template-assets"
           fi
           python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git $ALLOW_FLAG
+          python3 .agents/skills/deadline-audit/scripts/check_deadlines.py
 
       - name: Verify sample case (stdlib fallback without PyYAML)
-        if: ${{ hashFiles('examples/docs/*.md') != '' }}
+        if: ${{ hashFiles('examples/acme-v-doe/cards/*.md') != '' }}
         run: |
           python3 .agents/skills/deadline-audit/scripts/check_deadlines.py \
-            --docs-dir examples/docs --as-of 2026-01-25
+            --case-dir examples/acme-v-doe --as-of 2026-01-25
           python3 .agents/skills/repo-audit/scripts/verify_repo.py \
-            --docs-dir examples/docs \
-            --sources-dir examples/sources_md \
-            --registry examples/registry.csv \
-            --timeline examples/TIMELINE.md
+            --case-dir examples/acme-v-doe
 
       - name: List behavioral eval cases (schema sanity check)
         if: ${{ hashFiles('evals/grade_eval.py') != '' }}
@@ -79,6 +77,6 @@ jobs:
       - name: Install lightweight dependencies
         run: python3 -m pip install --upgrade pip && pip install -r requirements.txt
 
-      - name: Run unit and security regression tests
+      - name: Run unit, security & presentation-parity tests
         if: ${{ hashFiles('tests/test_*.py') != '' }}
         run: python3 -m unittest discover -s tests -v

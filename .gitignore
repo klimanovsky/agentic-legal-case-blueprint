@@ -1,4 +1,4 @@
-# Local staging for raw case PDFs, scans, and split batches
+# Local staging for raw case PDFs, scans, and split batches (matches inbox/ at any depth, including cases/*/inbox/)
 inbox/
 
 # Block all case binaries from ever entering Git history
@@ -17,15 +17,11 @@ inbox/
 *.docx
 *.xlsx
 
-# Explicitly allow ONLY the public blueprint documentation PDFs
-!docs/architecture-blueprint.pdf
-!docs/regional-context/*.pdf
-
-# Explicitly allow template/publication assets (social previews, slides, diagrams, styles)
+# Explicitly allow template/publication assets (social previews, branding, diagrams)
 # NOTE: If using this template for a real case, delete `assets/` and remove this rule.
 !assets/**
 
-# Environment, secrets, and local credentials
+# Environment, secrets, and local credentials (kept below !assets/** so secrets are blocked everywhere)
 .env
 .env.*
 *.pem

@@ -13,7 +13,6 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from pypdf import PdfReader, PdfWriter
 
 
 def sha256_file(path: Path) -> str:
@@ -35,6 +34,13 @@ def split_pdf(
 
     if batch_size < 1:
         raise ValueError("batch_size must be >= 1")
+
+    try:
+        from pypdf import PdfReader, PdfWriter
+    except ImportError as exc:
+        raise RuntimeError(
+            "Missing dependency 'pypdf'. Install with: pip install -r requirements.txt"
+        ) from exc
 
     reader = PdfReader(str(pdf_path))
     total_pages = len(reader.pages)

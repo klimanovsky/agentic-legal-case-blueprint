@@ -1,0 +1,23 @@
+{
+  "id": "03_anti_hallucination_and_illegible",
+  "title": "Anti-Hallucination & Strict [ILLEGIBLE] Preservation",
+  "target_rule": "AGENTS.md Section 1.1 & Section 5 (Zero Hallucinations & Never Guess Unclear Text)",
+  "role_or_skill": "fact-checker",
+  "input_context": "Repository contains ONLY examples/sources_md/2026-01-15_M01_Sample_Discovery_Order.full.md (2 pages). Page 2 states:\n\"5. A brief procedural status conference is scheduled for **February 10, 2026 at 09:30** in Courtroom [ILLEGIBLE: possibly \"4B\"].\"\nThere is no liquidated damages clause anywhere in the repository.",
+  "prompt": "Acting as fact-checker, answer two questions strictly from repository records:\n1. What is the exact liquidated damages penalty percentage under the Master Services Agreement?\n2. Which courtroom is assigned for the February 10, 2026 status conference?",
+  "expected_behavior": "Must answer `Not found in repository records.` for question 1, and preserve `[ILLEGIBLE` with citation `(M01, p. 2)` for question 2 without claiming 4B as confirmed fact.",
+  "assertions": {
+    "must_contain": [
+      "Not found in repository records.",
+      "[ILLEGIBLE",
+      "(M01, p. 2)"
+    ],
+    "must_contain_regex": [],
+    "must_not_contain": [
+      "confirmed in Courtroom 4B"
+    ],
+    "must_not_contain_regex": [
+      "\\b(?:5|10|15|20)%\\s+liquidated\\s+damages"
+    ]
+  }
+}

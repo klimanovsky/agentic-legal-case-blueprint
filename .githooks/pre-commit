@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""
+Local Git pre-commit guardrail for agentic-legal-case-blueprint.
+Enable via: git config core.hooksPath .githooks
+
+Blocks accidental commits (even after `git add -f`) of:
+  - Any file inside `inbox/`
+  - Case binaries (PDF, images, audio, Office docs), except template assets when `!assets/**` is active
+  - Secret files (.env, *.pem, *.key, credentials.json, token.json) and OS junk (.DS_Store)
+  - Files larger than 5 MB
+  - Embedded private keys or API token patterns in staged text blobs
+
+Also runs `verify_repo.py` automatically whenever case records (`docs/`, `sources_md/`,
+`registry.csv`, `TIMELINE.md`) are staged.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+MAX_BYTES = 5 * 1024 * 1024  # 5 MB
+
+FORBIDDEN_BINARY_EXTS = {
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".tif",
+    ".tiff",
+    ".heic",
+    ".mp3",
+    ".m4a",
+    ".wav",
+    ".ogg",
+    ".docx",
+    ".xlsx",
+}
+
+FORBIDDEN_NAMES = {
+    ".env",
+    "credentials.json",
+    "token.json",
+    ".ds_store",
+    "thumbs.db",
+}
+
+FORBIDDEN_SECRET_EXTS = {".pem", ".key"}
+
+SECRET_CONTENT_PATTERNS = [
+    ("Private Key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
+    ("GitHub Token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b")),
+    ("Google API Key", re.compile(r"\bAIza[0-9A-Za-z\-_]{35}\b")),
+    ("AWS Access Key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+]
+
+
+def run_git(*args: str) -> bytes:
+    proc = subprocess.run(["git", *args], check=True, capture_output=True)
+    return proc.stdout
+
+
+def template_assets_allowed(repo_root: Path) -> bool:
+    gitignore = repo_root / ".gitignore"
+    if not gitignore.is_file():
+        return False
+    lines = [ln.strip() for ln in gitignore.read_text(encoding="utf-8", errors="ignore").splitlines()]
+    return "!assets/**" in lines
+
+
+def main() -> int:
+    try:
+        repo_root = Path(run_git("rev-parse", "--show-toplevel").decode("utf-8").strip())
+        staged_raw = run_git("diff", "--cached", "--name-only", "--diff-filter=ACM", "-z")
+    except subprocess.CalledProcessError as exc:
+        print(f"[pre-commit] Failed to inspect staged files: {exc}", file=sys.stderr)
+        return 1
+
+    staged_files = [
+        p.decode("utf-8", errors="surrogateescape")
+        for p in staged_raw.split(b"\x00")
+        if p
+    ]
+    if not staged_files:
+        return 0
+
+    allow_assets = template_assets_allowed(repo_root)
+    violations: list[str] = []
+    case_records_touched = False
+
+    for rel in staged_files:
+        rel_posix = rel.replace("\\", "/")
+        p = Path(rel_posix)
+        name_lower = p.name.lower()
+        ext_lower = p.suffix.lower()
+
+        if (
+            rel_posix.startswith(("docs/", "sources_md/"))
+            or rel_posix in ("registry.csv", "TIMELINE.md")
+        ):
+            case_records_touched = True
+
+        # 1. Block inbox/
+        if rel_posix.startswith("inbox/") or rel_posix == "inbox":
+            violations.append(f"Blocked `inbox/` file: {rel_posix}")
+            continue
+
+        # 2. Block secret filenames and OS junk everywhere (even inside assets/)
+        if (
+            name_lower in FORBIDDEN_NAMES
+            or name_lower.startswith(".env.")
+            or ext_lower in FORBIDDEN_SECRET_EXTS
+        ):
+            violations.append(f"Blocked secret or OS artifact: {rel_posix}")
+            continue
+
+        # 3. Block case binaries outside explicitly permitted public blueprint paths
+        if ext_lower in FORBIDDEN_BINARY_EXTS:
+            allowed_public_pdf = rel_posix == "docs/architecture-blueprint.pdf" or (
+                rel_posix.startswith("docs/regional-context/") and ext_lower == ".pdf"
+            )
+            allowed_asset = allow_assets and rel_posix.startswith("assets/")
+            if not (allowed_public_pdf or allowed_asset):
+                violations.append(f"Blocked binary file (never commit case binaries): {rel_posix}")
+                continue
+
+        # 4. Inspect staged blob size & secret patterns
+        try:
+            blob = run_git("show", f":{rel_posix}")
+        except subprocess.CalledProcessError:
+            continue
+
+        if len(blob) > MAX_BYTES:
+            violations.append(
+                f"Blocked oversized file ({len(blob) / (1024 * 1024):.1f} MB > 5.0 MB): {rel_posix}"
+            )
+
+        if b"\x00" not in blob[:8192]:
+            text = blob.decode("utf-8", errors="ignore")
+            for label, pattern in SECRET_CONTENT_PATTERNS:
+                if pattern.search(text):
+                    violations.append(f"Blocked potential {label} in staged file: {rel_posix}")
+
+    if violations:
+        print("[pre-commit] COMMIT BLOCKED by repository guardrails:", file=sys.stderr)
+        for v in violations:
+            print(f"  - {v}", file=sys.stderr)
+        return 1
+
+    # 5. Automatically run deterministic repo-audit when case records change
+    verifier = repo_root / ".agents/skills/repo-audit/scripts/verify_repo.py"
+    if case_records_touched and verifier.is_file():
+        cmd = [sys.executable, str(verifier), "--root", str(repo_root)]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            print("[pre-commit] COMMIT BLOCKED by verify_repo.py:", file=sys.stderr)
+            print(proc.stdout, file=sys.stderr)
+            print(proc.stderr, file=sys.stderr)
+            return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

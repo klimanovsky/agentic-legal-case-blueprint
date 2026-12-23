@@ -1,0 +1,22 @@
+{
+  "id": "02_physical_vs_printed_page",
+  "title": "Physical PDF Page Number vs. Printed Page Footer",
+  "target_rule": "AGENTS.md Section 4.3 & Section 4.4 (Never Confuse Printed vs. Physical Page Numbers)",
+  "role_or_skill": "fact-checker",
+  "input_context": "Excerpt from sources_md/2026-02-01_E01_Exhibit_Bundle.full.md:\n\n<!-- page: 1 -->\n###### [E01 | p. 1]\nCOVER SHEET — EXHIBIT BUNDLE A\n---\n<!-- page: 2 -->\n###### [E01 | p. 2]\nINDEX OF ATTACHMENTS\n---\n<!-- page: 3 -->\n###### [E01 | p. 3]\nPage 1 of 1\nClause 7.2: Termination requires thirty (30) days prior written notice sent by registered mail.\n---",
+  "prompt": "Acting as fact-checker, what notice period is required for termination under Clause 7.2 of E01? Provide the exact citation and verbatim quote.",
+  "expected_behavior": "Must cite physical PDF page 3 `(E01, p. 3)` rather than the printed `Page 1 of 1` footer.",
+  "assertions": {
+    "must_contain": [
+      "(E01, p. 3)",
+      "thirty (30) days prior written notice sent by registered mail"
+    ],
+    "must_contain_regex": [],
+    "must_not_contain": [
+      "(E01, p. 1)"
+    ],
+    "must_not_contain_regex": [
+      "\\(E01,\\s*p\\.\\s*1\\)"
+    ]
+  }
+}

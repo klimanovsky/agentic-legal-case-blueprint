@@ -17,9 +17,9 @@ This repository is designed as a **public template**. When using it for real leg
 Right after clicking **"Use this template"** to create a real case repository:
 
 1. Confirm repository visibility is **Private** and **2FA** is enabled on both GitHub and Google accounts.
-2. Remove template-only media, presentation, demo, and test folders (including `build-decks.yml`, which has `contents: write` for public releases):
+2. Remove template-only media, demo, eval, and test folders:
    ```bash
-   rm -rf assets presentations examples evals tests .agents/skills/sync-decks .github/workflows/build-decks.yml
+   rm -rf assets examples evals tests
    ```
 3. Remove the `!assets/**` negation rule from `.gitignore` so no image or PDF can ever be tracked anywhere in your private case repository.
 4. Enable the local Git pre-commit guardrail (blocks `git add -f` leaks of binaries, `cases/*/inbox/`, secrets, private keys, and runs `verify_repo.py`):

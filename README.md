@@ -78,8 +78,7 @@ flowchart TD
 │   ├── skills/
 │   │   ├── case-intake/               # Multimodal PDF ingestion & card creation + split_pdf.py
 │   │   ├── deadline-audit/            # Multi-case & single-case deadline auditor
-│   │   ├── repo-audit/                # Deterministic quote, page-anchor & Git hygiene auditor
-│   │   └── sync-decks/                # Multilingual Marp deck sync (en -> ru, he)
+│   │   └── repo-audit/                # Deterministic quote, page-anchor & Git hygiene auditor
 │   └── roles/
 │       ├── fact-checker.md            # Read-only evidence & page locator
 │       ├── opposing-counsel.md        # Adversarial Red-Team reviewer
@@ -88,14 +87,12 @@ flowchart TD
 │   └── pre-commit                     # Optional local Git guardrail (blocks leaks + runs verify_repo)
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                     # Automated CI guardrails & unit/security tests
-│       └── build-decks.yml            # Automated Marp PDF build & GitHub Releases publishing
+│       └── ci.yml                     # Automated CI guardrails & unit/security tests
 ├── assets/                            # Public blueprint media (OG cards; template-only)
-├── presentations/                     # Marp SSoT decks (en/ru/he), tokens.css, theme.css & .woff2 fonts
 ├── examples/
 │   └── acme-v-doe/                    # Fictional sample case mirroring cases/<slug>/
 ├── evals/                             # Behavioral LLM trap evals + deterministic grader
-├── tests/                             # Automated unit, security & deck-parity tests
+├── tests/                             # Automated unit & security regression tests
 │
 └── cases/                             # ── DATA PLANE (Live Case Knowledge Bases) ──
     ├── README.md                      # Guide to creating and organizing cases
@@ -121,9 +118,9 @@ flowchart TD
    git clone git@github.com:klimanovsky/<your-private-case-repo>.git
    cd <your-private-case-repo>
    ```
-4. **First-5-Minutes Cleanup for Real Cases:** Remove template-only assets, decks, demos, and tests, delete `!assets/**` from `.gitignore`, enable the local Git guardrail, and initialize your first case:
+4. **First-5-Minutes Cleanup for Real Cases:** Remove template-only media, demo, eval, and test folders, delete `!assets/**` from `.gitignore`, enable the local Git guardrail, and initialize your first case:
    ```bash
-   rm -rf assets presentations examples evals tests .agents/skills/sync-decks .github/workflows/build-decks.yml
+   rm -rf assets examples evals tests
    git config core.hooksPath .githooks
    cp -r cases/_template cases/2026-main-claim
    mkdir -p cases/2026-main-claim/inbox
@@ -172,7 +169,7 @@ python3 .agents/skills/deadline-audit/scripts/check_deadlines.py \
 python3 .agents/skills/repo-audit/scripts/verify_repo.py \
   --case-dir examples/acme-v-doe
 
-# Run the full automated unit, security & presentation-parity test suite
+# Run the full automated unit & security regression test suite
 python3 -m unittest discover -s tests -v
 ```
 
@@ -182,24 +179,14 @@ To benchmark how well your chosen AI model (Antigravity, Claude Code, Codex, Gem
 
 ## Presentations (Auto-Built PDFs)
 
-Executive presentation decks are maintained in Markdown under `presentations/` (using `en.md` as the Single Source of Truth, decoupled `tokens.css` + `theme.css`, and bundled offline `.woff2` fonts) and automatically compiled to PDF on every release via GitHub Actions:
+Executive presentation decks (`EN` / `RU` / `HE` RTL) and the companion landing page live in the dedicated public docs repository ([`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)) so this template stays 100% clutter-free for real legal cases. Download the latest compiled PDFs directly from Releases:
 
 | Deck | English | Russian | Hebrew (RTL) |
 | :--- | :--- | :--- | :--- |
-| **Architecture Blueprint** | [architecture-blueprint-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/architecture-blueprint-en.pdf) | [architecture-blueprint-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/architecture-blueprint-ru.pdf) | [architecture-blueprint-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/architecture-blueprint-he.pdf) |
-| **Israel LegalTech Boutique** | [israel-legaltech-boutique-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/israel-legaltech-boutique-en.pdf) | [israel-legaltech-boutique-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/israel-legaltech-boutique-ru.pdf) | [israel-legaltech-boutique-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint/releases/latest/download/israel-legaltech-boutique-he.pdf) |
+| **Architecture Blueprint** | [architecture-blueprint-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/architecture-blueprint-en.pdf) | [architecture-blueprint-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/architecture-blueprint-ru.pdf) | [architecture-blueprint-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/architecture-blueprint-he.pdf) |
+| **Israel LegalTech Boutique** | [israel-legaltech-boutique-en.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/israel-legaltech-boutique-en.pdf) | [israel-legaltech-boutique-ru.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/israel-legaltech-boutique-ru.pdf) | [israel-legaltech-boutique-he.pdf](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs/releases/latest/download/israel-legaltech-boutique-he.pdf) |
 
-Build any deck locally into `dist/` (gitignored):
-
-```bash
-mkdir -p dist
-npx --yes @marp-team/marp-cli \
-  --theme-set presentations/tokens.css \
-  --theme-set presentations/theme.css \
-  --allow-local-files --pdf \
-  presentations/blueprint/en.md \
-  -o dist/architecture-blueprint-en.pdf
-```
+For editable Marp Markdown sources, design tokens, and local PDF builds, see [`klimanovsky/agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs).
 
 ---
 
@@ -226,5 +213,5 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 This repository uses a clear dual-licensing model:
 
 * **Code, scripts, skills, roles, tests & templates:** **MIT License** — see [`LICENSE`](LICENSE).
-* **Presentations & visual assets (`presentations/`, `assets/`):** **Creative Commons Attribution 4.0 International (CC BY 4.0)** — © 2026 Leonid Klimanovsky — see [`presentations/LICENSE.md`](presentations/LICENSE.md). You may freely share and adapt the decks (including inside law firms) with attribution and a link back to this repository.
-* **Bundled fonts (`presentations/fonts/`):** **SIL Open Font License 1.1** — see [`presentations/fonts/OFL.txt`](presentations/fonts/OFL.txt).
+* **Visual assets (`assets/`):** **Creative Commons Attribution 4.0 International (CC BY 4.0)** — © 2026 Leonid Klimanovsky.
+* **Multilingual presentations (hosted in [`agentic-legal-case-blueprint-docs`](https://github.com/klimanovsky/agentic-legal-case-blueprint-docs)):** **CC BY 4.0** for slides and **SIL Open Font License 1.1** for bundled Noto Sans fonts.

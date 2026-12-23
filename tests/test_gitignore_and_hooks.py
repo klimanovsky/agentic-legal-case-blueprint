@@ -32,7 +32,6 @@ class TestGitignoreAndHooks(unittest.TestCase):
             "cases/main/cards/leaked.pdf",
             "cases/main/sources_md/scan.png",
             "docs/architecture-blueprint.pdf",
-            "dist/architecture-blueprint-en.pdf",
             "leaked.pdf",
             "scan.png",
             "photo.heic",
@@ -57,7 +56,6 @@ class TestGitignoreAndHooks(unittest.TestCase):
 
         must_allow = [
             "assets/social/og-social-preview-dark.png",
-            "presentations/fonts/NotoSans-Regular.woff2",
             "cases/main/cards/2026-05-14_M42_Decision.md",
             "cases/main/sources_md/2026-05-14_M42_Decision.full.md",
             "cases/main/CASE_PROFILE.md",

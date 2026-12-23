@@ -42,8 +42,6 @@ Each legal proceeding lives in its own portable directory `cases/<case-slug>/` (
 | `.agents/roles/` | Isolated subagent role specifications | Adopt in clean context to prevent confirmation bias |
 | `.githooks/` | Optional client-side Git `pre-commit` guardrail | Enable via `git config core.hooksPath .githooks` |
 | `assets/` | Public blueprint media (OG cards, branding) | Template-only; delete and remove `!assets/**` for real cases |
-| `presentations/*/en.md` | Canonical Marp slide deck sources (English SSoT) | Edit `en.md` first, then sync `ru.md` / `he.md` via `sync-decks` |
-| `presentations/tokens.css` | Decoupled design tokens & local `.woff2` font rules | Safe restyling target (e.g., Lovable export); keep `theme.css` intact |
 | `examples/acme-v-doe/` | Fictional sample case mirroring `cases/<slug>/` | Template demo; delete in real case repos |
 | `tests/` & `evals/` | Automated CI tests & LLM behavioral evals | Template verification; remove in real case repos if desired |
 
@@ -122,7 +120,6 @@ doc_id,date,type,party,status,title,card_path,full_md_path,drive_url
 * `case-intake` — Ingest a PDF from `cases/<slug>/inbox/` into `sources_md/`, `cards/`, `registry.csv`, and `TIMELINE.md`.
 * `deadline-audit` — Deterministically parse YAML `deadlines` across all active cases in `cases/*/` (or a single `--case-dir`) and report open/overdue items.
 * `repo-audit` — Deterministically validate verbatim quotes, physical page anchors, `[ILLEGIBLE]` sync, YAML schemas, cross-indexes, and zero-binary Git hygiene across all `cases/*/` via `verify_repo.py`.
-* `sync-decks` (`.agents/skills/sync-decks/`) — Synchronize multilingual Marp decks (`ru.md`, `he.md`) from canonical English masters (`presentations/*/en.md`). **Rule:** Never edit structure or facts solely in `ru.md` or `he.md`; edit `en.md` first, then run `sync-decks`.
 
 ### Subagent Roles (`.agents/roles/`)
 When the platform supports subagents, spawn them in **isolated context** using the corresponding role file. Otherwise, explicitly adopt one role at a time:

@@ -27,6 +27,9 @@ jobs:
         run: |
           python3 -m py_compile \
             .agents/skills/case-intake/scripts/split_pdf.py \
+            .agents/skills/case-intake/scripts/cross_check.py \
+            .agents/skills/case-facts/scripts/list_contradictions.py \
+            .agents/skills/repo-audit/scripts/build_index.py \
             .agents/skills/repo-audit/scripts/verify_repo.py \
             .githooks/pre-commit
           if [ -f evals/grade_eval.py ]; then
@@ -68,6 +71,10 @@ jobs:
       - name: Install lightweight dependencies
         run: python3 -m pip install --upgrade pip && pip install -r requirements.txt
 
-      - name: Run unit, security & presentation-parity tests
+      - name: Install OCR tools for the scan tests
+        if: ${{ hashFiles('tests/test_*.py') != '' }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-heb
+
+      - name: Run unit & security tests
         if: ${{ hashFiles('tests/test_*.py') != '' }}
         run: python3 -m unittest discover -s tests -v

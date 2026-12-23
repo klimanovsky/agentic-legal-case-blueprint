@@ -1,7 +1,7 @@
 ---
 doc_id: "M01"
 source_file: "2026-01-15_M01_Sample_Discovery_Order.pdf"
-source_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+source_sha256: "d6d365d8d5486018294e567895683d8956f000f958065f1100e7dba91f96d581"
 drive_url: "https://drive.google.com/file/d/EXAMPLE_ONLY/view"
 total_pages: 2
 transcription_method: "multimodal-llm-verbatim"

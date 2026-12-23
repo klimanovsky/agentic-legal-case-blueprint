@@ -10,7 +10,7 @@ parties:
 counsel:
   self: ""                    # Lead counsel name & firm
   opponent: ""                # Opposing counsel name & firm
-drive_root_url: ""            # Root Google Drive folder containing immutable originals
+drive_root_url: ""            # Root Google Drive folder containing the original PDFs
 status: "active"              # active | stayed | appeal | closed
 ---
 

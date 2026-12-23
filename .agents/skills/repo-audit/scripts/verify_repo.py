@@ -1049,12 +1049,13 @@ def render_timeline(rows: list[dict[str, str]], events: list[dict[str, Any]]) ->
     entries: list[tuple[str, int, str]] = []
     for r in rows:
         if r["card_path"]:
+            pdf = f" [PDF]({r['drive_url']})" if r["drive_url"] else ""
             entries.append(
                 (
                     r["date"],
                     0,
                     f"- **{r['date']}** | **{r['doc_id']}** (`{r['type']}`, {r['party']}) — "
-                    f"[{r['title']}]({r['card_path']}). {r['summary']}",
+                    f"[{r['title']}]({r['card_path']}). {r['summary']}{pdf}",
                 )
             )
     for e in events:

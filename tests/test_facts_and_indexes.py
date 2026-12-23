@@ -123,6 +123,7 @@ class IndexTests(CaseTestCase):
         self.run_script(self.BUILD)
         self.assertEqual(self.errors(), [])
         timeline = (self.case / "TIMELINE.md").read_text(encoding="utf-8")
+        self.assertIn("[PDF](https://drive.google.com/", timeline)
         order = [timeline.index(d) for d in ("2026-01-15", "2026-01-20", "2026-02-05")]
         self.assertEqual(order, sorted(order))
 

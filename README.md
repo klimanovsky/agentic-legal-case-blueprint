@@ -28,7 +28,7 @@ Court papers usually end up either in a proprietary system or scattered across f
 ```mermaid
 flowchart TD
     subgraph L1["Layer 1: Binary Vault (Google Drive)"]
-        PDF["Original PDFs, Stamped Scans & Audio<br/>Unified ID: YYYY-MM-DD_DOCID_Title.pdf"]
+        PDF["Original PDFs, Stamped Scans & Audio<br/>Any file names, one folder per case"]
     end
 
     subgraph L2["Layer 2: Canonical Text Core (Private Git: cases/&lt;slug&gt;/)"]
@@ -183,34 +183,20 @@ ln -s AGENTS.md CLAUDE.md
 mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
 
-### 6. Ingest Your First Document
-1. Put the downloaded PDF into `cases/2026-main-claim/inbox/` (ignored by Git). Any file name will do.
-2. Ask your AI agent:
-   > *"Run the `case-intake` skill for case `2026-main-claim` on the PDF in its `inbox/`."*
-3. The agent reads the document and proposes a name such as `2026-05-14_M42_Decision.pdf`. Check the date and confirm. The agent renames the local copy.
-4. Upload the renamed PDF to the case folder on Google Drive and send the agent its link. Drive keeps the original; `inbox/` is only a temporary place.
-5. The agent lists the pages where the transcription and the second reading of the PDF differ, and every `[ILLEGIBLE]` mark. Compare those pages with the PDF yourself, then record it:
+### 6. Add Documents
+1. Create one folder per case on Google Drive and put its link into `drive_root_url` in `CASE_PROFILE.md`.
+2. Upload PDFs to that folder in the browser or from a phone. Any file names will do, and no subfolders are needed.
+3. Ask your AI agent:
+   > *"Run the `case-intake` skill for case `2026-main-claim` on the new documents."*
+
+   The agent takes the files that are not in `registry.csv` yet, reads each one, and gives it a date, an ID, and a title inside the repository. Nothing on Drive is renamed or moved: the registry and the timeline link each document to its PDF.
+4. The agent lists the pages where the transcription and the second reading of the PDF differ, and every `[ILLEGIBLE]` mark. Compare those pages with the PDF yourself, then record it:
    ```bash
    python3 .agents/skills/case-intake/scripts/cross_check.py \
      cases/2026-main-claim/sources_md/2026-05-14_M42_Decision.full.md --confirm 2,5 --by "Your Name"
    ```
-6. Delete the local copy from `inbox/` when the check is finished and the original is on Drive.
 
-### 7. Organize Google Drive
-New files go to the local `inbox/` first and to Drive only after they have a name. On Drive, keep one folder per case, named like the folder in `cases/`, with all documents in one flat list:
-
-```text
-Court cases/
-├── 2026-main-claim/
-│   ├── 2026-01-15_C01_Statement_of_Claim.pdf
-│   └── 2026-02-20_M02_Decision.pdf
-└── 2026-appeal/
-```
-
-* The date comes first, so the list sorts itself into a chronology. The letter shows the type of document.
-* Subfolders by type are not needed: cards, `registry.csv`, and `rg` find documents by type, party, and topic.
-* Do not rename a file after intake: its transcription and card have the same name.
-* There is no need to rename an old archive at once. Name documents when you take them in.
+**If your agent cannot read Google Drive,** also put a copy of the PDF into `cases/2026-main-claim/inbox/` (ignored by Git) and send the agent the Drive link. The rest is the same.
 
 ---
 

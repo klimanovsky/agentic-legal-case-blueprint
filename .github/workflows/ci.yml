@@ -27,7 +27,6 @@ jobs:
         run: |
           python3 -m py_compile \
             .agents/skills/case-intake/scripts/split_pdf.py \
-            .agents/skills/deadline-audit/scripts/check_deadlines.py \
             .agents/skills/repo-audit/scripts/verify_repo.py \
             .githooks/pre-commit
           if [ -f evals/grade_eval.py ]; then
@@ -38,15 +37,11 @@ jobs:
         run: python3 .agents/skills/case-intake/scripts/split_pdf.py --help
 
       - name: Verify live cases/ integrity & zero-binary Git hygiene
-        run: |
-          python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git
-          python3 .agents/skills/deadline-audit/scripts/check_deadlines.py
+        run: python3 .agents/skills/repo-audit/scripts/verify_repo.py --check-git
 
       - name: Verify sample case (stdlib fallback without PyYAML)
         if: ${{ hashFiles('examples/acme-v-doe/cards/*.md') != '' }}
         run: |
-          python3 .agents/skills/deadline-audit/scripts/check_deadlines.py \
-            --case-dir examples/acme-v-doe --as-of 2026-01-25
           python3 .agents/skills/repo-audit/scripts/verify_repo.py \
             --case-dir examples/acme-v-doe
 

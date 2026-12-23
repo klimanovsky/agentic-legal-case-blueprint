@@ -1,0 +1,72 @@
+name: Build Presentation PDFs (Marp)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'presentations/**'
+      - '.github/workflows/build-decks.yml'
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'presentations/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-pdfs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Marp CLI
+        run: npm install --no-save @marp-team/marp-cli
+
+      - name: Build all 6 PDF decks (using bundled offline .woff2 fonts)
+        run: |
+          mkdir -p dist
+          for lang in en ru he; do
+            npx marp \
+              --theme-set presentations/tokens.css \
+              --theme-set presentations/theme.css \
+              --allow-local-files --pdf \
+              "presentations/blueprint/${lang}.md" \
+              -o "dist/architecture-blueprint-${lang}.pdf"
+            npx marp \
+              --theme-set presentations/tokens.css \
+              --theme-set presentations/theme.css \
+              --allow-local-files --pdf \
+              "presentations/israel-legaltech/${lang}.md" \
+              -o "dist/israel-legaltech-boutique-${lang}.pdf"
+          done
+          ls -lh dist/
+
+      - name: Upload built PDFs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: presentation-pdfs
+          path: dist/*.pdf
+          retention-days: 14
+
+      - name: Attach PDFs to GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/*.pdf --clobber
+          else
+            gh release create "$TAG_NAME" dist/*.pdf \
+              --title "Release $TAG_NAME" \
+              --generate-notes
+          fi

@@ -1,0 +1,122 @@
+/* @theme case-tokens */
+/*
+ * DESIGN TOKENS & LOCAL FONTS (Lovable Export Target)
+ * ---------------------------------------------------
+ * Safe to update or replace with tokens exported from Lovable without touching
+ * the slide layout or Hebrew RTL/BiDi rules in `presentations/theme.css`.
+ *
+ * IMPORTANT (Marp path rule):
+ * Marp resolves @font-face URLs relative to each deck file (`presentations/<deck>/*.md`),
+ * so font paths MUST remain `../fonts/<filename>.woff2`.
+ */
+
+/* --- Local Open-Source Fonts (SIL OFL 1.1): Latin + Cyrillic + Hebrew --- */
+@font-face {
+  font-family: 'CaseSans';
+  src: url('../fonts/NotoSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CaseSans';
+  src: url('../fonts/NotoSans-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CaseSans';
+  src: url('../fonts/NotoSans-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CaseSans';
+  src: url('../fonts/NotoSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'CaseHebrew';
+  src: url('../fonts/NotoSansHebrew-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CaseHebrew';
+  src: url('../fonts/NotoSansHebrew-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CaseHebrew';
+  src: url('../fonts/NotoSansHebrew-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'CaseMono';
+  src: url('../fonts/NotoSansMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CaseMono';
+  src: url('../fonts/NotoSansMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* --- Editable Design Tokens (Paste updated :root block from Lovable below) --- */
+:root {
+  /* Typography */
+  --font-heading: 'CaseSans', 'CaseHebrew', system-ui, -apple-system, sans-serif;
+  --font-body: 'CaseSans', 'CaseHebrew', system-ui, -apple-system, sans-serif;
+  --font-hebrew: 'CaseHebrew', 'CaseSans', system-ui, sans-serif;
+  --font-mono: 'CaseMono', 'DejaVu Sans Mono', monospace;
+
+  /* Core Palette (Light Content Slides) */
+  --color-primary: #1B365D;
+  --color-secondary: #334E68;
+  --color-accent: #2B6CB0;
+  --color-muted: #627D98;
+  --color-bg: #FFFFFF;
+  --color-surface: #F4F7FA;
+  --color-border: #D9E2EC;
+  --color-text: #102A43;
+
+  /* Lead / Title Slide Palette */
+  --lead-bg: linear-gradient(135deg, #102A43 0%, #1B365D 65%, #243B53 100%);
+  --lead-title: #FFFFFF;
+  --lead-subtitle: #BCCCDC;
+  --lead-text: #D9E2EC;
+  --lead-accent: #63B3ED;
+  --lead-surface: rgba(255, 255, 255, 0.09);
+  --lead-border: rgba(255, 255, 255, 0.24);
+
+  /* Type Scale & Geometry */
+  --size-base: 21.5px;
+  --size-h1: 44px;
+  --size-h2: 30px;
+  --size-h3: 20.5px;
+  --size-code: 15px;
+  --size-table: 17px;
+  --size-quote: 19px;
+  --size-meta: 13px;
+  --line-height-body: 1.42;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --slide-pad-y: 46px;
+  --slide-pad-x: 56px;
+}

@@ -33,6 +33,9 @@ inbox/
 credentials.json
 token.json
 
+# Local build output for Marp presentation PDFs (distributed via GitHub Releases; keep presentations/fonts/*.woff2 tracked)
+dist/
+
 # Python & OS artifacts
 __pycache__/
 *.py[cod]

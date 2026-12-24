@@ -1,10 +1,12 @@
-# Agentic Legal Case Blueprint
+# Agentic Legal Case Template
 
 A personal system for organizing your own court cases. It is not meant for law firms.
 
 It is a **vendor-neutral architecture** for keeping court filings, judicial orders, evidence, and notes in order using **Google Drive + Private GitHub + Markdown + Open Agent Skills (`AGENTS.md` / `SKILL.md`)**.
 
-🌐 **Live Overview & PDF Downloads:** [agentic-legal-case-blueprint.github.io](https://agentic-legal-case-blueprint.github.io/)
+🌐 **Part of the Agentic Legal Case Blueprint project:** [agentic-legal-case-blueprint.github.io](https://agentic-legal-case-blueprint.github.io/)
+
+⚖️ **Looking for a law firm design?** See the [Law Firm Blueprint](https://agentic-legal-case-blueprint.github.io/#architecture), a proposed AI architecture for a small Israeli law firm.
 
 > [!CAUTION]
 > **DO NOT FORK THIS REPOSITORY FOR REAL CASES.**
@@ -15,7 +17,7 @@ It is a **vendor-neutral architecture** for keeping court filings, judicial orde
 
 ## Why This Architecture?
 
-Court papers usually end up either in a proprietary system or scattered across folders, emails, and notes. This blueprint separates **unmodified originals**, **searchable structured text**, and **AI execution** into three decoupled layers—and cleanly isolates **repository tooling** (Control Plane) from **live case knowledge bases** under `cases/<case-slug>/` (Data Plane):
+Court papers usually end up either in a proprietary system or scattered across folders, emails, and notes. This template separates **unmodified originals**, **searchable structured text**, and **AI execution** into three decoupled layers—and cleanly isolates **repository tooling** (Control Plane) from **live case knowledge bases** under `cases/<case-slug>/` (Data Plane):
 
 1. **Google Drive (Binary Vault):** Stores the original PDFs, stamped scans, photos, and audio. Easy mobile access and easy sharing with your lawyer.
 2. **Private GitHub (Canonical Text Core — `cases/<case-slug>/`):** Stores text only: a `CASE_PROFILE.md`, transcriptions with physical page anchors, case cards, a register of contradictions (`facts.yaml`), a generated `registry.csv` and `TIMELINE.md`, and version-controlled drafts (`git diff`). The full text of your documents is therefore stored on GitHub, even though the PDFs are not. Works for one case or several related proceedings (claim, counterclaim, appeal, enforcement).
@@ -80,7 +82,7 @@ flowchart TD
 ## Repository Structure
 
 ```text
-.                                      # ── CONTROL PLANE (Blueprint, Rules & Tooling) ──
+.                                      # ── CONTROL PLANE (Template, Rules & Tooling) ──
 ├── README.md                          # Project overview & quick start
 ├── AGENTS.md                          # Root constitution for any AI agent
 ├── LICENSE                            # MIT License (code & templates)
@@ -204,16 +206,11 @@ Once per case, create a folder on Google Drive and put its link into `drive_root
 
 ---
 
-## Presentations (Auto-Built PDFs)
+## Presentation
 
-Presentation decks (`EN` / `RU` / `HE` RTL) and the [live overview site](https://agentic-legal-case-blueprint.github.io/) live in the dedicated public docs repository ([`agentic-legal-case-blueprint.github.io`](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io)) so this template stays free of files a real case does not need. Download the latest compiled PDFs directly from Releases:
+A 6-slide overview of this template: [English](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/legal-case-template-en.pdf) · [Russian](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/legal-case-template-ru.pdf) · [Hebrew](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/legal-case-template-he.pdf).
 
-| Deck | English | Russian | Hebrew (RTL) |
-| :--- | :--- | :--- | :--- |
-| **Architecture Blueprint** | [architecture-blueprint-en.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/architecture-blueprint-en.pdf) | [architecture-blueprint-ru.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/architecture-blueprint-ru.pdf) | [architecture-blueprint-he.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/architecture-blueprint-he.pdf) |
-| **Israel LegalTech Boutique** | [israel-legaltech-boutique-en.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/israel-legaltech-boutique-en.pdf) | [israel-legaltech-boutique-ru.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/israel-legaltech-boutique-ru.pdf) | [israel-legaltech-boutique-he.pdf](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io/releases/latest/download/israel-legaltech-boutique-he.pdf) |
-
-For editable Marp Markdown sources, design tokens, and local PDF builds, see [`agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io`](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io).
+The slide sources and the website are in a [separate repository](https://github.com/agentic-legal-case-blueprint/agentic-legal-case-blueprint.github.io), so this template stays free of files a real case does not need.
 
 ---
 
@@ -228,7 +225,7 @@ See [`SECURITY.md`](SECURITY.md) for the full operational security checklist. At
 
 ## Legal & Ethics Disclaimer
 
-* **Not Legal Advice:** This repository and all accompanying blueprints, scripts, prompts, and templates are provided solely for informational and document-organization purposes. Nothing in this repository constitutes legal advice or creates an attorney-client relationship.
+* **Not Legal Advice:** This repository and all accompanying scripts, prompts, and templates are provided solely for informational and document-organization purposes. Nothing in this repository constitutes legal advice or creates an attorney-client relationship.
 * **Mandatory Human Verification:** AI models can misread scans, omit context, or hallucinate legal citations. You (and your lawyer) bear sole responsibility for verifying every quote, date, calculation, and legal citation directly against original court records before relying on them or submitting them to any court.
 * **Confidentiality:** Your case file contains other people's data and may contain privileged letters from your lawyer or records of closed hearings. Before sending them to a cloud AI tool, check that the law and the court's orders allow it.
 

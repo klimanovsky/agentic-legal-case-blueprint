@@ -31,7 +31,7 @@ class TestGitignoreAndHooks(unittest.TestCase):
             "cases/appeal-01/inbox/scan.png",
             "cases/main/cards/leaked.pdf",
             "cases/main/sources_md/scan.png",
-            "docs/architecture-blueprint.pdf",
+            "docs/legal-case-template.pdf",
             "leaked.pdf",
             "scan.png",
             "photo.heic",

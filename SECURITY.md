@@ -33,6 +33,6 @@ Right after clicking **"Use this template"** to create a real case repository:
    ```
 5. *(Recommended)* Enable branch protection on `main` and keep `.github/workflows/ci.yml` enabled so automated integrity checks run on every change.
 
-## Reporting Issues in This Blueprint
+## Reporting Issues in This Template
 
 If you discover a bug in the scripts (e.g., `.gitignore` bypass, path traversal, or parsing flaw), please open a GitHub issue or contact the maintainer directly. Do not include any real personal or confidential legal data in issue reports.

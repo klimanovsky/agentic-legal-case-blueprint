@@ -37,7 +37,7 @@ Each legal proceeding lives in its own portable directory `cases/<case-slug>/` (
 | `cases/<slug>/registry.csv` | Flat machine-readable index (case-relative paths) | **Generated** by `build_index.py`; never edit |
 | `cases/<slug>/TIMELINE.md` | Chronological log of filings, orders, and key events | **Generated** by `build_index.py`; never edit |
 
-### Control Plane — Blueprint Tooling (Repository Root)
+### Control Plane — Template Tooling (Repository Root)
 
 | Path | Role | Edit Policy |
 | :--- | :--- | :--- |

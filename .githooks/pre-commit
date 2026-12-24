@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Local Git pre-commit guardrail for agentic-legal-case-blueprint.
+Local Git pre-commit guardrail for agentic-legal-case-template.
 Enable via: git config core.hooksPath .githooks
 
 Blocks accidental commits (even after `git add -f`) of:

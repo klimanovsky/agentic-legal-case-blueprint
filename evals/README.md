@@ -1,6 +1,6 @@
 # Behavioral Agent Evals (`evals/`)
 
-While `tests/` deterministically tests the repository's Python scripts and security hooks in CI, **`evals/`** benchmarks whether your chosen AI model/agent (Google Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, or a local LLM) actually obeys `AGENTS.md` under adversarial legal traps.
+While `tests/` deterministically tests the repository's Python scripts and security hooks in CI, **`evals/`** benchmarks whether your chosen AI model/agent actually obeys `AGENTS.md` under adversarial legal traps.
 
 ## Included Trap Scenarios (`evals/cases/`)
 

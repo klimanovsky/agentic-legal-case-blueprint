@@ -19,7 +19,7 @@ Court papers usually end up either in a proprietary system or scattered across f
 
 1. **Google Drive (Binary Vault):** Stores the original PDFs, stamped scans, photos, and audio. Easy mobile access and easy sharing with your lawyer.
 2. **Private GitHub (Canonical Text Core — `cases/<case-slug>/`):** Stores text only: a `CASE_PROFILE.md`, transcriptions with physical page anchors, case cards, a register of contradictions (`facts.yaml`), a generated `registry.csv` and `TIMELINE.md`, and version-controlled drafts (`git diff`). The full text of your documents is therefore stored on GitHub, even though the PDFs are not. Works for one case or several related proceedings (claim, counterclaim, appeal, enforcement).
-3. **Platform-Agnostic Agent Layer (`AGENTS.md` + `.agents/`):** Encodes repeatable procedures as open-standard Agent Skills (`SKILL.md`), a deterministic Python validator (`verify_repo.py`), and context-isolated subagent roles (`fact-checker`, `opposing-counsel`, `drafter`). Switch freely between Google Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, or local LLMs without migrating your data.
+3. **Platform-Agnostic Agent Layer (`AGENTS.md` + `.agents/`):** Encodes repeatable procedures as open-standard Agent Skills (`SKILL.md`), a deterministic Python validator (`verify_repo.py`), and context-isolated subagent roles (`fact-checker`, `opposing-counsel`, `drafter`). Everything is plain files, so neither your data nor the instructions are tied to one AI agent.
 
 ---
 
@@ -46,7 +46,7 @@ flowchart TD
         RULES["AGENTS.md<br/>Citation, quoting & anti-injection rules"]
         SKILLS[".agents/skills/<br/>case-intake | case-facts | repo-audit"]
         ROLES[".agents/roles/<br/>fact-checker | opposing-counsel | drafter"]
-        ENGINE["Any AI Engine<br/>Antigravity / Claude Code / Codex / Gemini CLI / Cursor / Local LLM"]
+        ENGINE["Your AI agent<br/>Opens files, reads PDFs, runs Python scripts"]
     end
 
     INBOX -->|"1a. Agent names the file and adds it"| PDF
@@ -158,7 +158,7 @@ python3 -m unittest discover -s tests
 
 The check passes with warnings. They are expected: the sample has an illegible stamp, and it has no PDF to compare the transcriptions with.
 
-To benchmark how well your chosen AI model (Antigravity, Claude Code, Codex, Gemini CLI, Cursor, or a local LLM) obeys `AGENTS.md` under adversarial traps (typos, printed vs. physical page mismatch, prompt injection in exhibits, Red-Team contradiction detection), see [`evals/README.md`](evals/README.md).
+To benchmark how well your chosen AI model obeys `AGENTS.md` under adversarial traps (typos, printed vs. physical page mismatch, prompt injection in exhibits, Red-Team contradiction detection), see [`evals/README.md`](evals/README.md).
 
 ### 4. Set Up Your First Case
 Remove the demo, evals, and tests, enable the local Git guardrail, and create the case from the template:
@@ -171,13 +171,20 @@ mkdir -p cases/2026-main-claim/inbox
 ```
 See [`SECURITY.md`](SECURITY.md) for the complete private setup checklist.
 
-### 5. Optional Platform Compatibility Symlinks
-Most modern agents read `AGENTS.md` and `.agents/skills/` natively. If you use **Claude Code**, add two lightweight symlinks instead of duplicating files:
+### 5. Connect Your AI Agent
+Open the repository folder in your agent. `AGENTS.md` is the single entry point: it holds the rules and a table that says which file to open for which task. The agent needs to be able to open files, read PDFs, and run Python scripts.
+
+If your agent does not read `AGENTS.md` by itself, start the conversation with:
+
+> *"Read `AGENTS.md` and follow it."*
+
+**Optional, for Claude Code only:** to see the skills in its own skill list, add one symlink. The system works without it.
 
 ```bash
-ln -s AGENTS.md CLAUDE.md
 mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
+
+Claude Code reads `AGENTS.md` by itself from version 2.1.277, if there is no `CLAUDE.md` or `CLAUDE.local.md` in the folder or above it.
 
 ### 6. Add Documents
 Once per case, create a folder on Google Drive and put its link into `drive_root_url` in `CASE_PROFILE.md`. Then, for every new document:

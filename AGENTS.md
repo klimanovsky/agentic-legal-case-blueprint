@@ -1,6 +1,6 @@
 # AGENTS.md — Case Repository Operating Constitution
 
-This file defines mandatory rules for any AI agent, coding assistant, or subagent operating in this repository. Follow these rules strictly regardless of platform (Google Antigravity, Claude Code, OpenAI Codex, Gemini CLI, Cursor, or local LLM).
+This file defines mandatory rules for any AI agent, coding assistant, or subagent operating in this repository. Follow these rules strictly regardless of platform. To find the instructions for a task, use the table in section 7.
 
 ---
 
@@ -41,7 +41,7 @@ Each legal proceeding lives in its own portable directory `cases/<case-slug>/` (
 
 | Path | Role | Edit Policy |
 | :--- | :--- | :--- |
-| `.agents/skills/` | Reusable procedural workflows (`SKILL.md` + scripts + templates) | Load progressively only when relevant |
+| `.agents/skills/` | Reusable procedural workflows (`SKILL.md` + scripts + templates) | Open the file from the table in section 7 when the task needs it |
 | `.agents/roles/` | Isolated subagent role specifications | Adopt in clean context to reduce confirmation bias |
 | `.githooks/` | Optional client-side Git `pre-commit` guardrail | Enable via `git config core.hooksPath .githooks` |
 | `examples/acme-v-doe/` | Fictional sample case mirroring `cases/<slug>/` | Template demo; delete in real case repos |
@@ -123,19 +123,20 @@ doc_id,date,type,party,status,title,card_path,full_md_path,drive_url
 
 ---
 
-## 7. Skills & Subagent Roles
+## 7. Which File to Open for Which Task
 
-### Skills (`.agents/skills/`)
-* `case-intake` — Ingest a PDF from `cases/<slug>/inbox/` into `sources_md/` and `cards/`, cross-check it against the PDF, and rebuild the indexes.
-* `case-facts` — Record who said what in `facts.yaml` and list the contradictions with page citations.
-* `repo-audit` — Deterministically validate page citations and quotes in cards, drafts, and `facts.yaml`, cross-check results, physical page anchors, `[ILLEGIBLE]` sync, YAML schemas, cross-indexes, and zero-binary Git hygiene across all `cases/*/` via `verify_repo.py`.
+This table is the entry point to all skills and roles. Before you start a task from the left column, open the file by its path, read it in full, and follow it. Do this even if your platform did not find or load the skills by itself. When another file mentions a skill or role by name (e.g., "run `repo-audit`"), open it from this table.
 
-### Subagent Roles (`.agents/roles/`)
-When the platform supports subagents, spawn them in **isolated context** using the corresponding role file. Otherwise, explicitly adopt one role at a time:
+| Task | Open this file |
+| :--- | :--- |
+| Process new documents from `inbox/`, add or transcribe a PDF, create or complete a card | `.agents/skills/case-intake/SKILL.md` |
+| Record who said what, find or list contradictions, prepare `facts.yaml` before drafting | `.agents/skills/case-facts/SKILL.md` |
+| Check the repository, citations, and quotes; rebuild `registry.csv` and `TIMELINE.md`; finish any task that changed a case | `.agents/skills/repo-audit/SKILL.md` |
+| Answer a question about the facts, a date, or a quote with an exact page | `.agents/roles/fact-checker.md` |
+| Criticize a draft from the opponent's side | `.agents/roles/opposing-counsel.md` |
+| Write or revise a note, a chronology, or questions for the lawyer in `drafts/` | `.agents/roles/drafter.md` |
 
-* **`fact-checker` (`.agents/roles/fact-checker.md`):** Read-only access to `cases/<slug>/cards/` and `cases/<slug>/sources_md/`. Returns facts, dates, and exact page citations only—no strategic opinions.
-* **`opposing-counsel` (`.agents/roles/opposing-counsel.md`):** Adversarial red-team reviewer. Receives a draft from `cases/<slug>/drafts/` plus `facts.yaml` and facts with page citations, and attacks logical gaps, weak evidence, and contradictions with prior filings.
-* **`drafter` (`.agents/roles/drafter.md`):** Produces or revises documents in `cases/<slug>/drafts/` grounded strictly in verified citations, `facts.yaml`, and red-team feedback.
+**Roles need a clean context.** If the platform supports subagents, start one for each role and give it the role file and only the inputs named there. Otherwise, adopt one role at a time and say which one. `fact-checker` is read-only.
 
 ---
 

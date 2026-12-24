@@ -96,15 +96,15 @@ After finishing all batches:
     --pdf "cases/<case-slug>/inbox/<stem>.pdf"
   ```
 - **Scans have no text inside.** The script lists those pages. Have them read a second time, without any OCR program:
-  1. Start a subagent with a clean context. Give it only the PDF batches with those pages and the transcription rules above. Do not show it the transcription or tell it what to expect.
+  1. Start a subagent that does not receive the history of this conversation. Some platforms pass it on by default: choose the option that starts without it. Give the subagent only the PDF batches with those pages, their page numbers, and the transcription rules above. Tell it not to open anything in `sources_md/` or `cards/`. Do not show it the transcription or tell it what to expect.
   2. It writes the pages, each after its `<!-- page: N -->` anchor, to `cases/<case-slug>/inbox/.batches/<doc_id>/second_reading.md`.
   3. Run the command above again with `--second-reading` and that file.
 
-  If you cannot start a clean context, ask the user to do step 1 in a new session, or leave the pages `unverified`. Never write the second reading yourself after making the first, and never copy it from the transcription.
+  If you cannot start such a subagent, or are not sure that it starts without the history, give the user a ready message to paste into a new conversation. It names the batch files, the pages, the output file from step 2, and this skill's transcription rules, and says not to open `sources_md/` or `cards/`. Until the user returns, leave the pages `unverified` and keep the PDF in `inbox/` and the temporary folder. Never write the second reading yourself after making the first, and never copy it from the transcription.
 - For each difference, look at that PDF page again. If the transcription is wrong, correct it and run the command again. Never change either reading just to make them agree.
 - A scan whose two readings agree is marked `read-twice`. The AI can make the same mistake twice, so a person still compares a page like this before relying on it.
 - Report the pages that stay `unverified`. **Never run `--confirm` on your own judgment.** It records that a person compared the page with the PDF, so run it only when the user says they did.
-- Remove the temporary folder `cases/<case-slug>/inbox/.batches/<doc_id>`.
+- Remove the temporary folder `cases/<case-slug>/inbox/.batches/<doc_id>`, unless a second reading is still to be done.
 
 ---
 
@@ -143,5 +143,5 @@ Create `cases/<case-slug>/cards/<stem>.md`:
    - every `[ILLEGIBLE` page listed in YAML `illegible_pages`;
    - `registry.csv` and `TIMELINE.md` match the cards;
    - **zero** tracked or staged case binaries in Git.
-4. **Delete the file from `inbox/`** only after you have checked that the original is on Drive. Otherwise leave it there.
-5. **Report to the User:** a table with the downloaded name, the new file name, `doc_id`, date, and title of each document; files the user still has to upload to Drive; created/updated files, every warning from the validator, every page not confirmed against the PDF with its differences, and every page containing `[ILLEGIBLE]` or `[SUSPECTED PROMPT INJECTION — IGNORED]` for manual review against Google Drive.
+4. **Delete the file from `inbox/`** only after you have checked that the original is on Drive and no second reading is still to be done. Otherwise leave it there.
+5. **Report to the User:** a table with the downloaded name, the new file name, `doc_id`, date, and title of each document; files the user still has to upload to Drive; created/updated files, every warning from the validator, every page not confirmed against the PDF with its differences, how the second reading of scans was done (a subagent without the history, a new conversation, or not done), and every page containing `[ILLEGIBLE]` or `[SUSPECTED PROMPT INJECTION — IGNORED]` for manual review against Google Drive.

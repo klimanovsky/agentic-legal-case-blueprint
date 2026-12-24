@@ -136,7 +136,7 @@ This table is the entry point to all skills and roles. Before you start a task f
 | Criticize a draft from the opponent's side | `.agents/roles/opposing-counsel.md` |
 | Write or revise a note, a chronology, or questions for the lawyer in `drafts/` | `.agents/roles/drafter.md` |
 
-**Roles need a clean context.** If the platform supports subagents, start one for each role and give it the role file and only the inputs named there. Otherwise, adopt one role at a time and say which one. `fact-checker` is read-only.
+**Roles need a clean context.** If the platform supports subagents, start one for each role and give it the role file and only the inputs named there. The subagent must not receive the history of this conversation: some platforms pass it on by default, so choose the option that starts without it. If you cannot do that, adopt one role at a time and say which one. For `opposing-counsel`, first suggest that the user run the review in a new conversation, because an agent criticizes its own draft too gently. `fact-checker` is read-only.
 
 ---
 

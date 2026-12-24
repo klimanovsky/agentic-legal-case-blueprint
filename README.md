@@ -28,8 +28,10 @@ Court papers usually end up either in a proprietary system or scattered across f
 ```mermaid
 flowchart TD
     subgraph L1["Layer 1: Binary Vault (Google Drive)"]
-        PDF["Original PDFs, Stamped Scans & Audio<br/>Any file names, one folder per case"]
+        PDF["Original PDFs, Stamped Scans & Audio<br/>One folder per case"]
     end
+
+    INBOX["cases/&lt;slug&gt;/inbox/<br/>New PDFs, any file names, not in Git"]
 
     subgraph L2["Layer 2: Canonical Text Core (Private Git: cases/&lt;slug&gt;/)"]
         PROFILE["CASE_PROFILE.md<br/>Docket #, court, parties, Drive root"]
@@ -47,7 +49,8 @@ flowchart TD
         ENGINE["Any AI Engine<br/>Antigravity / Claude Code / Codex / Gemini CLI / Cursor / Local LLM"]
     end
 
-    PDF -->|"1. cases/&lt;slug&gt;/inbox/ + split_pdf.py (4-page batches)<br/>+ cross_check.py"| FULL
+    INBOX -->|"1a. Agent names the file and adds it"| PDF
+    INBOX -->|"1b. split_pdf.py (4-page batches)<br/>+ cross_check.py"| FULL
     FULL -->|"2. Extract & check quotes (verify_repo.py)"| CARDS
     CARDS -->|"3. build_index.py"| INDEX
     CARDS --> FACTS
@@ -177,19 +180,20 @@ mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
 
 ### 6. Add Documents
-1. Create one folder per case on Google Drive and put its link into `drive_root_url` in `CASE_PROFILE.md`.
-2. Upload PDFs to that folder in the browser or from a phone. Any file names will do, and no subfolders are needed.
-3. Ask your AI agent:
-   > *"Run the `case-intake` skill for case `2026-main-claim` on the new documents."*
+Once per case, create a folder on Google Drive and put its link into `drive_root_url` in `CASE_PROFILE.md`. Then, for every new document:
 
-   The agent takes the files that are not in `registry.csv` yet, reads each one, and gives it a date, an ID, and a title inside the repository. Nothing on Drive is renamed or moved: the registry and the timeline link each document to its PDF.
-4. The agent lists the pages where the transcription and the second reading of the PDF differ, and every `[ILLEGIBLE]` mark. Compare those pages with the PDF yourself, then record it:
+1. Download the PDF and save it to `cases/2026-main-claim/inbox/`. Any file name will do. Git ignores this folder.
+2. Ask your AI agent:
+   > *"Process the new documents in the inbox of case `2026-main-claim`."*
+
+   The agent reads each document, gives it a date, an ID, and a title, adds the original to the case folder on Google Drive, and writes the transcription, the card, and the indexes. It asks you only if the date or the case is unclear.
+3. The agent lists the pages where the transcription and the second reading of the PDF differ, and every `[ILLEGIBLE]` mark. Compare those pages with the PDF yourself, then record it:
    ```bash
    python3 .agents/skills/case-intake/scripts/cross_check.py \
      cases/2026-main-claim/sources_md/2026-05-14_M42_Decision.full.md --confirm 2,5 --by "Your Name"
    ```
 
-**If your agent cannot read Google Drive,** also put a copy of the PDF into `cases/2026-main-claim/inbox/` (ignored by Git) and send the agent the Drive link. The rest is the same.
+**If your agent has no access to Google Drive,** it renames the file and asks you to upload it to the case folder and send the link. Everything else is the same.
 
 ---
 
